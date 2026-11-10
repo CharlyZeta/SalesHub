@@ -572,6 +572,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
       {paymentsSale && (
         <SalePaymentsModal
           sale={paymentsSale}
+          metodosPago={metodosPago}
           onClose={() => setPaymentsSaleId(null)}
           onAdd={handleAddPayment}
           onRemove={handleRemovePayment}

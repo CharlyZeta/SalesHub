@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, Wallet, Trash2, AlertCircle, CheckCircle2, Printer } from 'lucide-react';
 import { Sale } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { getEstadoPago, getPagos, getSaldo, getTotalCobrado, validarPago } from '../../utils/salePayments';
+import { medioPorDefecto, normalizarMedio, resolverMediosPago } from '../../utils/paymentMethods';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { ReciboPagoModal } from './ReciboPagoModal';
 
@@ -18,21 +19,37 @@ export interface SalePaymentsModalProps {
   onAdd: (input: NuevoPagoForm) => void;
   onRemove: (pagoId: string) => void;
   readOnly?: boolean;
+  /** Medios de pago configurados en la app (FIX-UI-003). Sin ellos, usa el respaldo. */
+  metodosPago?: string[];
 }
-
-const MEDIOS_SUGERIDOS = ['Efectivo', 'Transferencia', 'Débito', 'Crédito', 'Mercado Pago', 'Cuenta corriente'];
 
 /**
  * Libro de pagos de una venta (FEAT-PAY-001): registra entregas parciales y
  * muestra el historial. El saldo y el estado se derivan, nunca se editan a mano.
  */
-export const SalePaymentsModal: React.FC<SalePaymentsModalProps> = ({ sale, onClose, onAdd, onRemove, readOnly }) => {
+export const SalePaymentsModal: React.FC<SalePaymentsModalProps> = ({
+  sale,
+  onClose,
+  onAdd,
+  onRemove,
+  readOnly,
+  metodosPago,
+}) => {
+  // Medios efectivos: los configurados en la app, o el respaldo si no hay (BR-002/BR-003).
+  const medios = useMemo(() => resolverMediosPago(metodosPago), [metodosPago]);
+
   const [monto, setMonto] = useState('');
-  const [medio, setMedio] = useState('Efectivo');
+  const [medio, setMedio] = useState(() => medioPorDefecto(medios));
   const [nota, setNota] = useState('');
   const [error, setError] = useState('');
   // Recibo (FEAT-PAY-004): {} = recibo de la venta; { pagoId } = recibo de ese pago.
   const [recibo, setRecibo] = useState<{ pagoId?: string } | null>(null);
+
+  // Si cambia la configuración de medios con el modal abierto, el elegido se
+  // ajusta a la lista vigente (BR-004) en lugar de quedar fuera de las opciones.
+  useEffect(() => {
+    setMedio((actual) => normalizarMedio(actual, medios));
+  }, [medios]);
 
   const pagos = getPagos(sale);
   const saldo = getSaldo(sale);
@@ -130,18 +147,17 @@ export const SalePaymentsModal: React.FC<SalePaymentsModalProps> = ({ sale, onCl
                 </div>
                 <div>
                   <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">Medio</label>
-                  <input
-                    type="text"
-                    list="medios-pago-sugeridos"
+                  <select
                     value={medio}
                     onChange={(e) => setMedio(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-                  />
-                  <datalist id="medios-pago-sugeridos">
-                    {MEDIOS_SUGERIDOS.map((m) => (
-                      <option key={m} value={m} />
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                  >
+                    {medios.map((m) => (
+                      <option key={m} value={m} className="dark:bg-slate-900">
+                        {m}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
               </div>
               <div>

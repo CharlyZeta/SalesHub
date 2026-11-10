@@ -764,8 +764,18 @@ export default function App() {
             sales={sales}
             empresa={config.empresa}
             onClose={() => setIsCobrosOpen(false)}
-            onOpenPayments={(s) => setCobrosSaleId(s.id)}
-            onOpenCuentaCorriente={(clave) => setCuentaClave(clave)}
+            onOpenPayments={(s) => {
+              // FIX-UI-003: el modal de pagos va por encima del listado; se cierra
+              // el contenedor para que el formulario quede visible.
+              setIsCobrosOpen(false);
+              setCobrosSaleId(s.id);
+            }}
+            onOpenCuentaCorriente={(clave) => {
+              // Un solo modal a la vez: la cuenta corriente se abre sobre la planilla,
+              // no sobre el listado (si no, el pago vuelve a quedar detrás). FIX-UI-003.
+              setIsCobrosOpen(false);
+              setCuentaClave(clave);
+            }}
           />
         </React.Suspense>
       )}
@@ -777,7 +787,10 @@ export default function App() {
             clave={cuentaClave}
             empresa={config.empresa}
             onClose={() => setCuentaClave(null)}
-            onOpenPayments={(s) => setCobrosSaleId(s.id)}
+            onOpenPayments={(s) => {
+              setCuentaClave(null);
+              setCobrosSaleId(s.id);
+            }}
           />
         </React.Suspense>
       )}
@@ -786,6 +799,7 @@ export default function App() {
         <React.Suspense fallback={<ModalFallback />}>
           <SalePaymentsModal
             sale={cobrosSale}
+            metodosPago={config.metodosPago}
             onClose={() => setCobrosSaleId(null)}
             onAdd={(input) => addPayment(cobrosSale, input)}
             onRemove={(pagoId) => {
