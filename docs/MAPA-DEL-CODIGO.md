@@ -4,7 +4,7 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 87 archivos · 23.186 líneas.
+**Resumen:** 87 archivos · 23.187 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
@@ -22,7 +22,7 @@
 | `src/data/` | 1 | 364 |
 | `src/hooks/` | 7 | 911 |
 | `src/services/` | 4 | 973 |
-| `src/utils/` | 22 | 3.662 |
+| `src/utils/` | 22 | 3.663 |
 
 ## `scripts/`
 
@@ -172,7 +172,7 @@
 | `cuentaCorriente.ts` | 96 | — | claveCliente, nombreClienteDeVenta, getClientesConDeuda, getCuentaCorriente, getPagosDelCliente, CuentaCorrienteResumen, PagoConContexto |
 | `customerIndex.ts` | 53 | — | buildSalesCustomerIndex, filterCustomers, CustomerSalesSummary |
 | `formatters.ts` | 493 | Formateo ARS/fechas, validaciones de venta, IDs y sanitización de CSV | ARGENTINE_PROVINCES, DEFAULT_PROVINCE, ARGENTINE_PROVINCE_CODES, formatCurrency, formatDate, parseDateToISO, parseAmountString, validateRequiredSaleFields, getCurrentMonthISO, generateSaleId, getMonthYearLabel, exportSalesToCSV, normalizePersonName, resolveArgentineProvince, parseCombinedAddress, parseCustomerIdentityFromWoo, RecordValidationResult |
-| `googleMapsService.ts` | 410 | — | getCurrentMonthKey, getGoogleMapsUsageInfo, checkGoogleMapsQuota, recordGoogleMapsRequest, resetGoogleMapsUsage, classifyGeocodeResponse, looksLikeCoordinatePair, parseCoordinatesInput, getStoredAppConfig, saveStoredAppConfig, incrementStoredGoogleMapsUsage, checkStoredGoogleMapsQuota, testGoogleMapsApiKey, GoogleMapsTestResult, GoogleMapsUsageInfo, GoogleGeocodeOutcome |
+| `googleMapsService.ts` | 411 | — | getCurrentMonthKey, getGoogleMapsUsageInfo, checkGoogleMapsQuota, recordGoogleMapsRequest, resetGoogleMapsUsage, classifyGeocodeResponse, looksLikeCoordinatePair, parseCoordinatesInput, getStoredAppConfig, saveStoredAppConfig, incrementStoredGoogleMapsUsage, checkStoredGoogleMapsQuota, testGoogleMapsApiKey, GoogleMapsTestResult, GoogleMapsUsageInfo, GoogleGeocodeOutcome |
 | `logger.ts` | 129 | Motor de auditoría (localStorage + eventos) con filtros y exportación | getSystemLogs, addSystemLog, clearSystemLogs, filterSystemLogs, exportLogsJSON, exportLogsCSV, LogEntry, LogFilterOptions, LogLevel |
 | `numberToWords.ts` | 104 | Conversión de importes a texto (para comprobantes) | numberToWordsSpanish |
 | `paymentMethods.ts` | 31 | Medios de pago del modal de cobro (FIX-UI-003). | MEDIOS_SUGERIDOS, resolverMediosPago, medioPorDefecto, normalizarMedio |

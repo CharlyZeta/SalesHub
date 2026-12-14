@@ -64,14 +64,15 @@ SDD-GL tiene prioridad sobre cualquier otra regla de este archivo. Las directiva
 aplican solo fuera de la ejecución de un contrato en `Mode: LOOP`, o cuando el Completion
 Map lo permite.
 
-| Tarea | Agente | Modelo |
-| :-- | :-- | :-- |
-| Leer, buscar, localizar y resumir código o docs | `explore` (`.claude/agents/explore.md`) | Haiku |
-| Implementar ítems del Completion Map de un contrato en LOOP (y código fuera de contratos) | `coder-agent` de SDD-GL (`.claude/agents/coder-agent.md`) | Sonnet (fijo en el frontmatter) |
-| Tests, verificación no funcional, correcciones acotadas, revisión | `tester-agent`, `verifier-agent`, `solve-agent`, `reviewer-agent` de SDD-GL | Sonnet |
-| Redactar o refinar contratos en GATE | `requirements-agent` de SDD-GL | Sonnet |
+| Tarea                                                                                     | Agente                                                                      | Modelo                          |
+| :---------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------- | :------------------------------ |
+| Leer, buscar, localizar y resumir código o docs                                           | `explore` (`.claude/agents/explore.md`)                                     | Haiku                           |
+| Implementar ítems del Completion Map de un contrato en LOOP (y código fuera de contratos) | `coder-agent` de SDD-GL (`.claude/agents/coder-agent.md`)                   | Sonnet (fijo en el frontmatter) |
+| Tests, verificación no funcional, correcciones acotadas, revisión                         | `tester-agent`, `verifier-agent`, `solve-agent`, `reviewer-agent` de SDD-GL | Sonnet                          |
+| Redactar o refinar contratos en GATE                                                      | `requirements-agent` de SDD-GL                                              | Sonnet                          |
 
 Reglas:
+
 - **Escritura siempre con `coder-agent`:** toda escritura de código pasa por `coder-agent` de
   SDD-GL, que usa Sonnet de forma automática por su frontmatter.
 - **Lectura siempre con `explore`:** es el único agente para exploración amplia, con Haiku.

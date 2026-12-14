@@ -28,3 +28,9 @@ contracts/
 docs/generated/
 .docu/
 PROBAR-CON-OTRO-AGENTE.md
+
+# Archivos que instala y actualiza SDD-GL (`sdd init`): no se reformatean.
+.claude/
+protocol/
+CLAUDE.md
+CONSTITUTION.md

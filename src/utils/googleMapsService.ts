@@ -172,7 +172,10 @@ export function classifyGeocodeResponse(data: any, httpStatus?: number): GoogleG
   if (data?.status === 'OK' && Array.isArray(data.results) && data.results.length > 0) {
     return { ok: true, status: 'OK', message: '¡Dirección localizada!' };
   }
-  if (data?.status === 'ZERO_RESULTS' || (data?.status === 'OK' && Array.isArray(data.results) && data.results.length === 0)) {
+  if (
+    data?.status === 'ZERO_RESULTS' ||
+    (data?.status === 'OK' && Array.isArray(data.results) && data.results.length === 0)
+  ) {
     return {
       ok: false,
       status: 'ZERO_RESULTS',
@@ -203,9 +206,7 @@ export function looksLikeCoordinatePair(text: string): boolean {
  */
 export function parseCoordinatesInput(text: string): { lat: number; lng: number } | null {
   const cleaned = text.trim().replace(/°/g, ' ').replace(/\s+/g, ' ');
-  const match = cleaned.match(
-    /^(-?\d{1,3}(?:\.\d+)?)\s*(N|S)?[, ]+\s*(-?\d{1,3}(?:\.\d+)?)\s*(E|O|W)?$/i
-  );
+  const match = cleaned.match(/^(-?\d{1,3}(?:\.\d+)?)\s*(N|S)?[, ]+\s*(-?\d{1,3}(?:\.\d+)?)\s*(E|O|W)?$/i);
   if (!match) return null;
 
   let lat = Number(match[1]);
