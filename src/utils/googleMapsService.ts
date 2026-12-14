@@ -196,7 +196,7 @@ export function classifyGeocodeResponse(data: any, httpStatus?: number): GoogleG
  */
 export function looksLikeCoordinatePair(text: string): boolean {
   const cleaned = text.trim().replace(/°/g, ' ').replace(/\s+/g, ' ');
-  return /^-?\d{1,3}(?:[.,]\d+)?\s*(?:N|S)?[, ]+\s*-?\d{1,3}(?:[.,]\d+)?\s*(?:E|O|W)?$/i.test(cleaned);
+  return /^-?\d{1,3}(?:[.,]\d+)?(?: ?[NS])?[, ]+-?\d{1,3}(?:[.,]\d+)?(?: ?[EOW])?$/i.test(cleaned);
 }
 
 /**
@@ -206,7 +206,7 @@ export function looksLikeCoordinatePair(text: string): boolean {
  */
 export function parseCoordinatesInput(text: string): { lat: number; lng: number } | null {
   const cleaned = text.trim().replace(/°/g, ' ').replace(/\s+/g, ' ');
-  const match = cleaned.match(/^(-?\d{1,3}(?:\.\d+)?)\s*(N|S)?[, ]+\s*(-?\d{1,3}(?:\.\d+)?)\s*(E|O|W)?$/i);
+  const match = cleaned.match(/^(-?\d{1,3}(?:\.\d+)?)(?: ?([NS]))?[, ]+(-?\d{1,3}(?:\.\d+)?)(?: ?([EOW]))?$/i);
   if (!match) return null;
 
   let lat = Number(match[1]);

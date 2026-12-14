@@ -9,7 +9,7 @@ export function hasActiveWooScheduler(
 }
 
 export function formatWooScheduleTime(value?: string | null, now = Date.now()): string | null {
-  const timestamp = value ? Date.parse(value) : NaN;
+  const timestamp = value ? Date.parse(value) : Number.NaN;
   if (!Number.isFinite(timestamp) || timestamp <= now) return null;
   return new Intl.DateTimeFormat('es-AR', {
     timeZone: 'America/Argentina/Buenos_Aires',

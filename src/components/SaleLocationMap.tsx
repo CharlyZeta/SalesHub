@@ -226,9 +226,7 @@ export const SaleLocationMap: React.FC<SaleLocationMapProps> = ({
     if (!searchQuery.trim()) return;
     // Si parece un par de coordenadas pero parseCoordinatesInput lo rechaza (fuera de rango),
     // avisar sin llamar a Google (AC-003).
-    const looksLikeCoords = /-?\d{1,3}([.,]\d+)?\s*(N|S)?[, ]+\s*-?\d{1,3}([.,]\d+)?\s*(E|O|W)?/i.test(
-      searchQuery.trim().replace(/°/g, ' ')
-    );
+    const looksLikeCoords = /\d(?: ?[NS])?[, ]+-?\d/i.test(searchQuery.trim().replace(/°/g, ' ').replace(/\s+/g, ' '));
     if (looksLikeCoords && !parseCoordinatesInput(searchQuery)) {
       setStatusText('Coordenadas inválidas: revisá el rango (lat -90..90, lng -180..180).');
       addSystemLog('WARN', 'Maps', `Coordenadas pegadas fuera de rango o mal formadas: "${searchQuery}"`);
