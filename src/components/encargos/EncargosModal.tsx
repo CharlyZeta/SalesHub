@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Customer, CatalogProduct, EncargoItem, EncargoEstado, AppConfig } from '../../types';
 import {
+  ENCARGOS_CHANGED_EVENT,
   getEncargos,
   addEncargo,
   updateEncargo,
@@ -84,9 +85,10 @@ export const EncargosModal: React.FC<EncargosModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen) {
-      reloadEncargos();
-    }
+    if (!isOpen) return;
+    reloadEncargos();
+    window.addEventListener(ENCARGOS_CHANGED_EVENT, reloadEncargos);
+    return () => window.removeEventListener(ENCARGOS_CHANGED_EVENT, reloadEncargos);
   }, [isOpen]);
 
   // Métricas

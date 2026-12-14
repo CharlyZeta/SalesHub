@@ -1,5 +1,57 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { testGoogleMapsApiKey } from '../utils/googleMapsService';
+import { testGoogleMapsApiKey, parseCoordinatesInput, classifyGeocodeResponse } from '../utils/googleMapsService';
+
+describe('FIX-GEO-004: parseCoordinatesInput', () => {
+  it('AC-002: interpreta "lat, lng" estándar', () => {
+    expect(parseCoordinatesInput('-27.471234, -58.821456')).toEqual({ lat: -27.471234, lng: -58.821456 });
+    expect(parseCoordinatesInput('34.6037,-58.3816')).toEqual({ lat: 34.6037, lng: -58.3816 });
+    expect(parseCoordinatesInput('-27.471234 -58.821456')).toEqual({ lat: -27.471234, lng: -58.821456 });
+  });
+
+  it('AC-002: acepta símbolos de grado y hemisferios S/O', () => {
+    expect(parseCoordinatesInput('27.47° S, 58.82° O')).toEqual({ lat: -27.47, lng: -58.82 });
+    expect(parseCoordinatesInput('34.60° N, 58.38° E')).toEqual({ lat: 34.6, lng: 58.38 });
+    expect(parseCoordinatesInput('27.47 S 58.82 W')).toEqual({ lat: -27.47, lng: -58.82 });
+  });
+
+  it('AC-003: rechaza rangos inválidos, coordenadas imposibles y texto común', () => {
+    expect(parseCoordinatesInput('91.5, -58.8')).toBeNull();
+    expect(parseCoordinatesInput('-27.4, -181.0')).toBeNull();
+    expect(parseCoordinatesInput('27.4, 58.8 S')).toBeNull(); // emisorio S solo vale en latitud
+    expect(parseCoordinatesInput('San Martín 1234, Santa Fe')).toBeNull();
+    expect(parseCoordinatesInput('')).toBeNull();
+  });
+});
+
+describe('FIX-GEO-004: classifyGeocodeResponse', () => {
+  it('AC-004/AC-005: OK con resultados es éxito; sin resultados es ZERO_RESULTS', () => {
+    const ok = classifyGeocodeResponse({ status: 'OK', results: [{ geometry: { location: { lat: 1, lng: 2 } } }] });
+    expect(ok).toMatchObject({ ok: true, status: 'OK' });
+    const empty = classifyGeocodeResponse({ status: 'OK', results: [] });
+    expect(empty).toMatchObject({ ok: false, status: 'ZERO_RESULTS' });
+  });
+
+  it('AC-004: distingue REQUEST_DENIED con detalle e OVER_QUERY_LIMIT (HTTP 429 o status)', () => {
+    const denied = classifyGeocodeResponse({
+      status: 'REQUEST_DENIED',
+      error_message: 'The provided API key is invalid.',
+    });
+    expect(denied.ok).toBe(false);
+    expect(denied.status).toBe('REQUEST_DENIED');
+    expect(denied.message).toContain('Clave de API rechazada');
+    expect(denied.message).toContain('provided API key is invalid');
+
+    expect(classifyGeocodeResponse({ status: 'OVER_QUERY_LIMIT' }).status).toBe('OVER_QUERY_LIMIT');
+    expect(classifyGeocodeResponse({}, 429).status).toBe('OVER_QUERY_LIMIT');
+  });
+
+  it('clasifica estados desconocidos como ERROR sin reventar', () => {
+    const unknown = classifyGeocodeResponse({ status: 'BOOM' });
+    expect(unknown.ok).toBe(false);
+    expect(unknown.status).toBe('BOOM');
+    expect(classifyGeocodeResponse(null).ok).toBe(false);
+  });
+});
 
 describe('googleMapsService - testGoogleMapsApiKey', () => {
   const originalFetch = global.fetch;

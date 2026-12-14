@@ -4,31 +4,32 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 83 archivos · 22.639 líneas.
+**Resumen:** 87 archivos · 23.186 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
-| `scripts/` | 6 | 692 |
-| `src/` | 3 | 1.207 |
-| `src/components/` | 22 | 9.594 |
+| `scripts/` | 7 | 763 |
+| `src/` | 3 | 1.212 |
+| `src/components/` | 22 | 9.659 |
 | `src/components/budget/` | 3 | 976 |
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 2 | 661 |
-| `src/components/encargos/` | 2 | 1.220 |
+| `src/components/encargos/` | 2 | 1.222 |
 | `src/components/grid/` | 3 | 892 |
-| `src/components/payments/` | 4 | 771 |
+| `src/components/payments/` | 5 | 900 |
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
-| `src/hooks/` | 7 | 910 |
-| `src/services/` | 4 | 966 |
-| `src/utils/` | 20 | 3.395 |
+| `src/hooks/` | 7 | 911 |
+| `src/services/` | 4 | 973 |
+| `src/utils/` | 22 | 3.662 |
 
 ## `scripts/`
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `check-sdd-version.mjs` | 79 | 1. Verificar instalación / repositorio local del protocolo | — |
+| `crear-usuario.mjs` | 71 | Crea un usuario del servidor en data/usuarios.json (FEAT-ENTREGAS-001). | — |
 | `fix-completion-maps.mjs` | 45 | Repara los "Completion Map" de contracts/*.md dejando las tareas en líneas | — |
 | `generate-code-map.mjs` | 204 | Generador de este mapa (npm run map / map:check) | — |
 | `graph-doctor.mjs` | 116 | Diagnóstico del grafo de conocimiento y de los hooks (npm run graph:doctor) | — |
@@ -39,9 +40,9 @@
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
-| `App.tsx` | 830 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
+| `App.tsx` | 823 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
 | `main.tsx` | 42 | Punto de entrada de React (render del árbol en #root) | — |
-| `types.ts` | 335 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
+| `types.ts` | 347 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
 
 ## `src/components/`
 
@@ -50,11 +51,11 @@
 | `AnalyticsModal.tsx` | 319 | Panel de analítica con gráficos Recharts (tendencia y distribución por canal) | AnalyticsModal |
 | `AuthModal.tsx` | 367 | Auth Gate: PIN, selección de rol (RBAC) y bloqueo progresivo por intentos | AuthModal |
 | `BudgetModal.tsx` | 709 | Presupuestos AFIP: ítems, IVA/percepciones, PDF y conversión a venta | BudgetModal |
-| `CobrosPendientesModal.tsx` | 236 | — | CobrosPendientesModal, CobrosPendientesModalProps |
+| `CobrosPendientesModal.tsx` | 239 | — | CobrosPendientesModal, CobrosPendientesModalProps |
 | `ConfigBackupsTab.tsx` | 242 | Pestaña Copias de seguridad: backup automático, copia manual y restauración | ConfigBackupsTab, ConfigBackupsTabProps |
 | `ConfigEmpresaTab.tsx` | 351 | Pestaña Empresa / Firma: identidad, logo, datos fiscales y puntos de venta | ConfigEmpresaTab, ConfigEmpresaTabProps |
 | `ConfigGeneralTab.tsx` | 795 | Pestaña General & Ventas: canales, pagos, envíos, Andreani, numeración e importación | ConfigGeneralTab, ConfigGeneralTabProps |
-| `ConfigModal.tsx` | 597 | Configuración del sistema: shell del modal, estado compartido, guardado y pestañas | ConfigModal |
+| `ConfigModal.tsx` | 601 | Configuración del sistema: shell del modal, estado compartido, guardado y pestañas | ConfigModal |
 | `ConfigSecurityTab.tsx` | 165 | Pestaña Seguridad & PIN: control de acceso, inactividad y restricciones por rol | ConfigSecurityTab, ConfigSecurityTabProps |
 | `CustomerDirectoryModal.tsx` | 507 | Directorio de clientes: búsqueda, historial de compras y alta de clientes | CustomerDirectoryModal |
 | `ExportModal.tsx` | 125 | Exportador de ventas a CSV por rango y canal | ExportModal |
@@ -64,11 +65,11 @@
 | `ProductSearchPicker.tsx` | 238 | Buscador autocompletable de productos del catálogo | ProductSearchPicker, ProductSearchPickerProps |
 | `RemitoModal.tsx` | 534 | Remito de entrega/despacho: datos de empresa, transporte, PDF e impresión | RemitoModal |
 | `SaleFormModal.tsx` | 687 | Alta/edición de ventas: cliente, ítems con descuento, facturación, envío y borrador autoguardado | SaleFormModal |
-| `SaleLocationMap.tsx` | 270 | Mapa Leaflet/OSM con geocodificación Nominatim y pin arrastrable | SaleLocationMap |
+| `SaleLocationMap.tsx` | 318 | Mapa Leaflet/OSM con geocodificación Nominatim y pin arrastrable | SaleLocationMap |
 | `SendBudgetModal.tsx` | 373 | Envío omnicanal de presupuestos por WhatsApp (wa.me) y correo (mailto) | SendBudgetModal |
 | `SpreadsheetGrid.tsx` | 585 | Planilla interactiva de ventas: edición inline, filtros, paginación y tracking Andreani | SpreadsheetGrid |
 | `SystemLogsModal.tsx` | 425 | Consola de auditoría: filtros por nivel/categoría/fecha y exportación | SystemLogsModal |
-| `WooCommerceModal.tsx` | 863 | Sincronización WooCommerce: credenciales, catálogo, clientes y programación | WooCommerceModal |
+| `WooCommerceModal.tsx` | 873 | Sincronización WooCommerce: credenciales, catálogo, clientes y programación | WooCommerceModal |
 
 ## `src/components/budget/`
 
@@ -97,7 +98,7 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `EncargoFormModal.tsx` | 482 | — | EncargoFormModal |
-| `EncargosModal.tsx` | 738 | — | EncargosModal |
+| `EncargosModal.tsx` | 740 | — | EncargosModal |
 
 ## `src/components/grid/`
 
@@ -112,6 +113,7 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `CuentaCorrienteModal.tsx` | 208 | — | CuentaCorrienteModal, CuentaCorrienteModalProps |
+| `InvoiceProductsTooltip.tsx` | 129 | — | InvoiceProductsTooltip |
 | `PaymentStatusBadge.tsx` | 43 | — | PaymentStatusBadge |
 | `ReciboPagoModal.tsx` | 267 | — | ReciboPagoModal, ReciboPagoModalProps |
 | `SalePaymentsModal.tsx` | 253 | — | SalePaymentsModal, NuevoPagoForm, SalePaymentsModalProps |
@@ -146,13 +148,13 @@
 | `useSalePaymentActions.ts` | 33 | — | useSalePaymentActions |
 | `useSalesState.ts` | 241 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
 | `useSecurityRole.ts` | 118 | — | useSecurityRole, UseSecurityRoleReturn |
-| `useWooCommerceSync.ts` | 345 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
+| `useWooCommerceSync.ts` | 346 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
 
 ## `src/services/`
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
-| `encargosService.ts` | 328 | — | getEncargos, saveEncargos, generateEncargoId, addEncargo, updateEncargo, deleteEncargo, getEncargosMetrics, agruparParaCompras, generarMensajeWhatsAppProveedor, generarMensajeWhatsAppCliente, generarUrlWhatsApp, crearProductoDeEncargo, ItemCompraConsolidado, EncargosMetrics |
+| `encargosService.ts` | 335 | — | ENCARGOS_STORAGE_KEY, ENCARGOS_CHANGED_EVENT, notifyEncargosChanged, getEncargos, saveEncargos, generateEncargoId, addEncargo, updateEncargo, deleteEncargo, getEncargosMetrics, agruparParaCompras, generarMensajeWhatsAppProveedor, generarMensajeWhatsAppCliente, generarUrlWhatsApp, crearProductoDeEncargo, ItemCompraConsolidado, EncargosMetrics |
 | `permissionService.ts` | 98 | — | PERMISSIONS_STORAGE_KEY, getRolePermissions, saveRolePermissions, resolveUserPermission, canViewTool, canModifyTool |
 | `storageRepository.ts` | 158 | — | defaultStorageRepository, IStorageRepository, LocalStorageRepository |
 | `userService.ts` | 382 | — | USERS_STORAGE_KEY, USERS_STORAGE_KEY_CORRUPT, ACTIVE_USER_SESSION_KEY, ACTIVE_USER_SESSION_KEY_LEGACY, DEFAULT_ADMIN_CREDENTIALS, getUsers, hasCorruptedUsers, saveUsers, generateUserId, getActiveSessionUser, setActiveSessionUser, ensureDefaultAdminExists, createUser, updateUser, deleteUser, authenticateWithPassword, authenticateWithPin, CreateUserData, UpdateUserData |
@@ -163,13 +165,14 @@
 |:--|--:|:--|:--|
 | `andreaniStatusMapper.ts` | 206 | Mapeo canónico de estados de Andreani a estados del sistema | ANDREANI_CANONICAL_STATUSES, mapAndreaniTrackingStatus, isTerminalStatus, getAndreaniStatusConfig, AndreaniStatusConfig |
 | `andreaniSyncService.ts` | 114 | Consulta en lote del tracking de Andreani con caché de 60 s | clearAndreaniTrackingCache, fetchAndreaniTrackingsBulk, AndreaniTrackResult |
-| `backupService.ts` | 333 | Backups en IndexedDB y disco (API /api/backup) con rotación | IDB_RETENTION, saveToIndexedDb, listFromIndexedDb, getFromIndexedDb, deleteFromIndexedDb, pruneIndexedDbBackups, saveToBackend, listFromBackend, getFromBackend, runBackup, listAllBackups, restoreBackup, checkAndTriggerAutoBackup, FullAppState, BackupItem |
+| `backupService.ts` | 339 | Backups en IndexedDB y disco (API /api/backup) con rotación | describeBackupDestinations, IDB_RETENTION, saveToIndexedDb, listFromIndexedDb, getFromIndexedDb, deleteFromIndexedDb, pruneIndexedDbBackups, saveToBackend, listFromBackend, getFromBackend, runBackup, listAllBackups, restoreBackup, checkAndTriggerAutoBackup, BackupResult, BackupItem |
+| `backupState.ts` | 147 | — | createBackupState, parseBackupState, backupRestoreWarning, persistRestoredBackup, BackupInput, FullAppState, RestorableAppState |
 | `budgetDelivery.ts` | 156 | Plantillas de envío de presupuestos (WhatsApp/correo) y normalización de teléfonos | formatWhatsAppPhone, generateBudgetWhatsAppText, generateBudgetEmailSubject, generateBudgetEmailBody, openWhatsAppForBudget, openEmailForBudget |
 | `cobrosPendientes.ts` | 56 | — | getVentasPendientes, getResumenCobros, filtrarCobros, cumpleFiltroEstadoPago, ResumenCobros |
 | `cuentaCorriente.ts` | 96 | — | claveCliente, nombreClienteDeVenta, getClientesConDeuda, getCuentaCorriente, getPagosDelCliente, CuentaCorrienteResumen, PagoConContexto |
 | `customerIndex.ts` | 53 | — | buildSalesCustomerIndex, filterCustomers, CustomerSalesSummary |
 | `formatters.ts` | 493 | Formateo ARS/fechas, validaciones de venta, IDs y sanitización de CSV | ARGENTINE_PROVINCES, DEFAULT_PROVINCE, ARGENTINE_PROVINCE_CODES, formatCurrency, formatDate, parseDateToISO, parseAmountString, validateRequiredSaleFields, getCurrentMonthISO, generateSaleId, getMonthYearLabel, exportSalesToCSV, normalizePersonName, resolveArgentineProvince, parseCombinedAddress, parseCustomerIdentityFromWoo, RecordValidationResult |
-| `googleMapsService.ts` | 319 | — | getCurrentMonthKey, getGoogleMapsUsageInfo, checkGoogleMapsQuota, recordGoogleMapsRequest, resetGoogleMapsUsage, getStoredAppConfig, saveStoredAppConfig, incrementStoredGoogleMapsUsage, checkStoredGoogleMapsQuota, testGoogleMapsApiKey, GoogleMapsTestResult, GoogleMapsUsageInfo |
+| `googleMapsService.ts` | 410 | — | getCurrentMonthKey, getGoogleMapsUsageInfo, checkGoogleMapsQuota, recordGoogleMapsRequest, resetGoogleMapsUsage, classifyGeocodeResponse, looksLikeCoordinatePair, parseCoordinatesInput, getStoredAppConfig, saveStoredAppConfig, incrementStoredGoogleMapsUsage, checkStoredGoogleMapsQuota, testGoogleMapsApiKey, GoogleMapsTestResult, GoogleMapsUsageInfo, GoogleGeocodeOutcome |
 | `logger.ts` | 129 | Motor de auditoría (localStorage + eventos) con filtros y exportación | getSystemLogs, addSystemLog, clearSystemLogs, filterSystemLogs, exportLogsJSON, exportLogsCSV, LogEntry, LogFilterOptions, LogLevel |
 | `numberToWords.ts` | 104 | Conversión de importes a texto (para comprobantes) | numberToWordsSpanish |
 | `paymentMethods.ts` | 31 | Medios de pago del modal de cobro (FIX-UI-003). | MEDIOS_SUGERIDOS, resolverMediosPago, medioPorDefecto, normalizarMedio |
@@ -181,6 +184,7 @@
 | `security.ts` | 107 | Hash de PIN (SHA-256), verificación retrocompatible y escalada de bloqueo | PIN_SALT, PASSWORD_SALT, isHashedPin, authLockWaitMs, hashPin, verifyPin, hashPassword, verifyPassword |
 | `securityAccess.ts` | 37 | — | canManageSecurity, hayAdminConCredencialesSeguras, AdminCredencialInput |
 | `wooCommerceApi.ts` | 554 | Cliente REST de WooCommerce: productos y clientes paginados | buildWooApiUrl, transformWooProduct, transformWooCustomer, fetchWithCorsProxy, fetchWooCommerceProducts, fetchWooCommerceCustomers, WooProductDTO, WooCustomerDTO |
+| `wooScheduleDisplay.ts` | 23 | — | hasActiveWooScheduler, formatWooScheduleTime |
 
 ## Documentación de referencia
 

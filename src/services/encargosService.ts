@@ -1,7 +1,12 @@
 import { EncargoItem, EncargoEstado, EncargoTipo, CatalogProduct } from '../types';
 import { addSystemLog } from '../utils/logger';
 
-const ENCARGOS_STORAGE_KEY = 'app_encargos_v1';
+export const ENCARGOS_STORAGE_KEY = 'app_encargos_v1';
+export const ENCARGOS_CHANGED_EVENT = 'saleshub:encargos-changed';
+
+export function notifyEncargosChanged(): void {
+  window.dispatchEvent(new Event(ENCARGOS_CHANGED_EVENT));
+}
 
 export interface ItemCompraConsolidado {
   key: string;
@@ -51,6 +56,7 @@ export function saveEncargos(items: EncargoItem[]): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(ENCARGOS_STORAGE_KEY, JSON.stringify(items));
+      if (typeof window !== 'undefined') notifyEncargosChanged();
     }
   } catch (err) {
     console.error('Error al guardar encargos en localStorage:', err);
@@ -148,6 +154,7 @@ export function deleteEncargo(id: string): boolean {
 export function getEncargosMetrics(items: EncargoItem[] = getEncargos()): EncargosMetrics {
   return items.reduce<EncargosMetrics>(
     (acc, curr) => {
+      if (!curr || typeof curr !== 'object') return acc;
       acc.total += 1;
       if (curr.estado === 'pendiente_compra') acc.pendientes += 1;
       else if (curr.estado === 'pedido_proveedor') acc.pedidos += 1;

@@ -57,12 +57,16 @@ import {
 } from './data/initialData';
 import { addSystemLog } from './utils/logger';
 import { BackupItem, listAllBackups, restoreBackup, runBackup, checkAndTriggerAutoBackup } from './utils/backupService';
+import { backupRestoreWarning, persistRestoredBackup } from './utils/backupState';
+import type { RestorableAppState } from './utils/backupState';
+import { ENCARGOS_CHANGED_EVENT, getEncargosMetrics, notifyEncargosChanged } from './services/encargosService';
 import { useCatalogState } from './hooks/useCatalogState';
 import { useSecurityRole } from './hooks/useSecurityRole';
 import { useWooCommerceSync } from './hooks/useWooCommerceSync';
 import { useSalesState } from './hooks/useSalesState';
 import { useSalePaymentActions } from './hooks/useSalePaymentActions';
 import { getVentasPendientes } from './utils/cobrosPendientes';
+import { formatWooScheduleTime } from './utils/wooScheduleDisplay';
 
 export default function App() {
   // Configuración de la aplicación
@@ -165,18 +169,13 @@ export default function App() {
     };
 
     const res = await checkAndTriggerAutoBackup(newOpsCount, config, fullState);
-    if (res.triggered && res.filename) {
-      const updatedConfig = {
-        ...config,
-        backup: {
-          ...config.backup!,
-          lastBackupDate: new Date().toISOString(),
-          lastBackupFilename: res.filename,
-        },
-      };
-      setConfig(updatedConfig);
-      localStorage.setItem('app_config_v1', JSON.stringify(updatedConfig));
-      addSystemLog('INFO', 'BACKUP', `Copia de seguridad automática creada: ${res.filename}`);
+    if (res.triggered) {
+      const lastBackupDate = new Date().toISOString();
+      setConfig((current) =>
+        current.backup
+          ? { ...current, backup: { ...current.backup, lastBackupDate, lastBackupFilename: res.filename } }
+          : current
+      );
     }
   };
 
@@ -224,30 +223,25 @@ export default function App() {
   const cobrosSale = sales.find((s) => s.id === cobrosSaleId) ?? null;
   const [cuentaClave, setCuentaClave] = useState<string | null>(null);
   const cobrosPendientesCount = getVentasPendientes(sales).length;
+  const nextServerWooTime = formatWooScheduleTime(serverSync.nextRunAt);
+  const nextBrowserWooTime = formatWooScheduleTime(wooSyncStatus.nextAttemptAt);
+  const hasServerWooError = Boolean(serverSync.available && serverSync.autoSync && serverSync.lastError);
   const { addPayment, removePayment } = useSalePaymentActions(handleUpdateInlineSale);
 
-  // Sincronizar contador de encargos pendientes para el badge del Header
+  // Compartir la definición de pendientes con el tablero de encargos.
   useEffect(() => {
     const updateCount = () => {
-      try {
-        const raw = localStorage.getItem('app_encargos_v1');
-        if (raw) {
-          const items = JSON.parse(raw);
-          if (Array.isArray(items)) {
-            const count = items.filter((i) => i.estado === 'pendiente' || i.estado === 'pedido_proveedor').length;
-            setEncargosPendientesCount(count);
-            return;
-          }
-        }
-        setEncargosPendientesCount(0);
-      } catch {
-        setEncargosPendientesCount(0);
-      }
+      const { pendientes, pedidos } = getEncargosMetrics();
+      setEncargosPendientesCount(pendientes + pedidos);
     };
     updateCount();
+    window.addEventListener(ENCARGOS_CHANGED_EVENT, updateCount);
     window.addEventListener('storage', updateCount);
-    return () => window.removeEventListener('storage', updateCount);
-  }, [isEncargosOpen]);
+    return () => {
+      window.removeEventListener(ENCARGOS_CHANGED_EVENT, updateCount);
+      window.removeEventListener('storage', updateCount);
+    };
+  }, []);
 
   // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -307,16 +301,12 @@ export default function App() {
 
             const res = await runBackup(fullState);
             if (res.successServer || res.successIndexedDb) {
-              const updatedConfig = {
-                ...parsedConfig,
-                backup: {
-                  ...parsedConfig.backup,
-                  lastBackupDate: new Date().toISOString(),
-                  lastBackupFilename: res.filename,
-                },
-              };
-              setConfig(updatedConfig);
-              localStorage.setItem('app_config_v1', JSON.stringify(updatedConfig));
+              const lastBackupDate = new Date().toISOString();
+              setConfig((current) =>
+                current.backup
+                  ? { ...current, backup: { ...current.backup, lastBackupDate, lastBackupFilename: res.filename } }
+                  : current
+              );
             }
           }
         } catch (e) {
@@ -328,35 +318,37 @@ export default function App() {
     initBackupChecks();
   }, []);
 
-  const handleRestoreState = (restoredState: any) => {
-    if (!restoredState) return;
-
-    if (restoredState.sales) setSales(restoredState.sales);
-    if (restoredState.catalog) setCatalog(restoredState.catalog);
-    if (restoredState.budgets) setBudgets(restoredState.budgets);
-    if (restoredState.customers) setCustomers(restoredState.customers);
-    if (restoredState.config) setConfig(restoredState.config);
-    if (restoredState.wooConfig) setWooConfig(restoredState.wooConfig);
-
-    if (restoredState.sales) localStorage.setItem('app_sales_v1', JSON.stringify(restoredState.sales));
-    if (restoredState.catalog) localStorage.setItem('app_catalog_v1', JSON.stringify(restoredState.catalog));
-    if (restoredState.budgets) localStorage.setItem('app_budgets_v1', JSON.stringify(restoredState.budgets));
-    if (restoredState.customers) localStorage.setItem('app_customers_v1', JSON.stringify(restoredState.customers));
-    if (restoredState.config) localStorage.setItem('app_config_v1', JSON.stringify(restoredState.config));
-    if (restoredState.wooConfig) localStorage.setItem('app_woo_config_v1', JSON.stringify(restoredState.wooConfig));
+  const handleRestoreState = (restoredState: RestorableAppState) => {
+    const restored = persistRestoredBackup(restoredState);
+    setSales(restored.sales);
+    setCatalog(restored.catalog);
+    setBudgets(restored.budgets);
+    setCustomers(restored.customers);
+    setConfig(restored.config);
+    setWooConfig(restored.wooConfig);
+    if (restored.backupVersion === 2) notifyEncargosChanged();
 
     setShowRecoveryBanner(false);
     setAvailableBackup(null);
-    addSystemLog('INFO', 'RESTORE', `Base de datos restaurada de copia de seguridad.`);
+    addSystemLog(
+      'INFO',
+      'RESTORE',
+      restored.backupVersion === 2
+        ? 'Base de datos y reservas restauradas.'
+        : 'Base de datos restaurada. La copia no incluía reservas; se conservaron las existentes.'
+    );
   };
 
   const handleRestoreStateFromBanner = async () => {
     if (availableBackup) {
       try {
         const restoredState = await restoreBackup(availableBackup);
+        if (!confirm(`¿Restaurar la copia "${availableBackup.filename}"?\n\n${backupRestoreWarning(restoredState)}`)) {
+          return;
+        }
         handleRestoreState(restoredState);
-      } catch (e: any) {
-        alert(`Error al restaurar copia: ${e.message}`);
+      } catch (error) {
+        alert(`Error al restaurar copia: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   };
@@ -509,19 +501,20 @@ export default function App() {
       )}
 
       {/* WooCommerce Auto-Sync Failure Banner */}
-      {((wooSyncStatus.failureCount > 0 && wooConfig.autoSync) || (serverSync.lastError && serverSync.autoSync)) && (
+      {(hasServerWooError ||
+        (wooSyncStatus.failureCount > 0 && wooConfig.autoSync && !(serverSync.available && serverSync.autoSync))) && (
         <div className="bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-100 border-b border-amber-300 dark:border-amber-800 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-sm">⚠️</span>
             <span className="truncate">
-              {serverSync.lastError ? (
+              {hasServerWooError ? (
                 <>
                   <strong>Sincronización automática (servidor) fallando.</strong> Último error:{' '}
                   <span className="font-mono">{serverSync.lastError}</span>.
-                  {serverSync.nextRunAt ? (
+                  {nextServerWooTime ? (
                     <>
                       {' '}
-                      Próximo intento: <strong>{new Date(serverSync.nextRunAt).toLocaleTimeString()}</strong>.
+                      Próximo intento: <strong>{nextServerWooTime} (Buenos Aires)</strong>.
                     </>
                   ) : null}
                 </>
@@ -535,10 +528,10 @@ export default function App() {
                       Último error: <span className="font-mono">{wooSyncStatus.lastError}</span>.
                     </>
                   ) : null}
-                  {wooSyncStatus.nextAttemptAt ? (
+                  {nextBrowserWooTime ? (
                     <>
                       {' '}
-                      Próximo reintento: <strong>{new Date(wooSyncStatus.nextAttemptAt).toLocaleTimeString()}</strong>.
+                      Próximo reintento: <strong>{nextBrowserWooTime} (Buenos Aires)</strong>.
                     </>
                   ) : null}
                 </>

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { WooCommerceConfig, CatalogProduct, Customer } from '../types';
 import { INITIAL_WOO_CONFIG } from '../data/initialData';
 import { addSystemLog } from '../utils/logger';
+import { hasActiveWooScheduler } from '../utils/wooScheduleDisplay';
 import { fetchWooCommerceProducts, fetchWooCommerceCustomers } from '../utils/wooCommerceApi';
 
 export interface UseWooCommerceSyncProps {
@@ -212,7 +213,7 @@ export function useWooCommerceSync({
         setServerSync((prev) => ({
           ...prev,
           available: true,
-          autoSync: Boolean(status.autoSync),
+          autoSync: hasActiveWooScheduler(status),
           lastSync: status.lastSync ?? null,
           lastError: status.lastError ?? null,
           nextRunAt: status.nextRunAt ?? null,

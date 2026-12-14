@@ -3,7 +3,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Search, MapPin, MessageSquare, Loader2 } from 'lucide-react';
 import { addSystemLog } from '../utils/logger';
-import { checkStoredGoogleMapsQuota, incrementStoredGoogleMapsUsage } from '../utils/googleMapsService';
+import {
+  checkStoredGoogleMapsQuota,
+  incrementStoredGoogleMapsUsage,
+  classifyGeocodeResponse,
+  parseCoordinatesInput,
+} from '../utils/googleMapsService';
 
 // Fix default Leaflet icon assets urls
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -57,10 +62,28 @@ export const SaleLocationMap: React.FC<SaleLocationMapProps> = ({
   }, [onChangeCoordinates]);
   const initialCoordsRef = useRef({ lat: currentLat, lng: currentLng });
 
+  // FIX-GEO-004: última dirección compuesta efectivamente buscada. Permite regeocodificar
+  // al editar una venta que ya tiene coordenadas, sin repetir búsquedas innecesarias.
+  const lastGeocodedAddressRef = useRef<string | null>(null);
+
   // Geolocate address using Google Geocoding API
   const geocodeAddress = useCallback(
     async (addrStr: string) => {
       if (!addrStr.trim()) return;
+      const normalized = addrStr.trim().replace(/\s+/g, ' ');
+
+      // FIX-GEO-004: si el texto es un par de coordenadas, se aplica directo sin red ni cuota.
+      const pasted = parseCoordinatesInput(normalized);
+      if (pasted) {
+        onChangeCoordinatesRef.current(pasted);
+        setStatusText('Coordenadas aplicadas.');
+        addSystemLog('INFO', 'Maps', `Coordenadas ingresadas manualmente`, pasted);
+        if (mapRef.current) {
+          mapRef.current.setView([pasted.lat, pasted.lng], 15);
+        }
+        return;
+      }
+
       const apiKey = googleMapsApiKey || import.meta.env.VITE_GOOGLE_MAPS_KEY;
       if (!apiKey) {
         addSystemLog(
@@ -86,28 +109,31 @@ export const SaleLocationMap: React.FC<SaleLocationMapProps> = ({
       try {
         const query = encodeURIComponent(`${addrStr}`);
         const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${query}&key=${apiKey}`);
-
-        // Registrar consumo de consulta en cuota mensual
-        incrementStoredGoogleMapsUsage();
-
-        if (res.status === 429) {
-          setStatusText('No hay cupo disponible en la API de Google. Intenta nuevamente más tarde.');
-          addSystemLog('ERROR', 'Maps', 'RATE_LIMIT: Error 429 de Google Geocoding API (código: 429)');
-          return;
-        }
         const data = await res.json();
-        if (data && data.results && data.results.length > 0) {
+
+        // FIX-GEO-004: la cuota solo se descuenta si Google respondió OK (BR-003).
+        const outcome = classifyGeocodeResponse(data, res.status);
+        if (outcome.ok) {
+          incrementStoredGoogleMapsUsage();
+          lastGeocodedAddressRef.current = normalized;
           const lat = data.results[0].geometry.location.lat;
           const lng = data.results[0].geometry.location.lng;
           onChangeCoordinatesRef.current({ lat, lng });
-          setStatusText('¡Dirección localizada!');
+          setStatusText(outcome.message);
           addSystemLog('INFO', 'Maps', `Geolocalización exitosa para "${addrStr}"`, { lat, lng });
           if (mapRef.current) {
             mapRef.current.setView([lat, lng], 15);
           }
         } else {
-          setStatusText('No se encontraron coordenadas para esta dirección.');
-          addSystemLog('WARN', 'Maps', `Sin resultados de geolocalización para: "${addrStr}"`);
+          if (outcome.status !== 'ZERO_RESULTS') {
+            lastGeocodedAddressRef.current = normalized; // no reintentar en cada tecla una clave rechazada
+          }
+          setStatusText(outcome.message);
+          addSystemLog(
+            outcome.status === 'OVER_QUERY_LIMIT' || outcome.status === 'REQUEST_DENIED' ? 'ERROR' : 'WARN',
+            'Maps',
+            `Geocodificación fallida (${outcome.status}) para "${addrStr}": ${outcome.message}`
+          );
         }
       } catch (err: any) {
         console.error('Error al geolocalizar:', err);
@@ -175,10 +201,21 @@ export const SaleLocationMap: React.FC<SaleLocationMapProps> = ({
     }
   }, [currentLat, currentLng]);
 
-  // Autosearch when address properties change (debounced)
+  // FIX-GEO-004: autoguardado al cambiar la dirección compuesta, incluso si la venta
+  // ya tiene coordenadas (edición). Solo busca cuando la dirección difiere de la última buscada.
+  const geocodedOnceRef = useRef(false);
+
   useEffect(() => {
-    const fullAddress = `${address}, ${city}, ${province}, Argentina`;
-    if (!address || coordinates) return; // Only autosearch on creation if empty
+    const fullAddress = `${address}, ${city}, ${province}, Argentina`.trim().replace(/\s+/g, ' ');
+    if (!address) return;
+    if (lastGeocodedAddressRef.current === fullAddress) return;
+    // Primera vez con una venta ya ubicada (edición): se toma como base sin gastar cupo.
+    if (!geocodedOnceRef.current && coordinates) {
+      geocodedOnceRef.current = true;
+      lastGeocodedAddressRef.current = fullAddress;
+      return;
+    }
+    geocodedOnceRef.current = true;
     const timer = setTimeout(() => {
       geocodeAddress(fullAddress);
     }, 1500);
@@ -186,6 +223,17 @@ export const SaleLocationMap: React.FC<SaleLocationMapProps> = ({
   }, [address, city, province, coordinates, geocodeAddress]);
 
   const handleManualSearch = () => {
+    if (!searchQuery.trim()) return;
+    // Si parece un par de coordenadas pero parseCoordinatesInput lo rechaza (fuera de rango),
+    // avisar sin llamar a Google (AC-003).
+    const looksLikeCoords = /-?\d{1,3}([.,]\d+)?\s*(N|S)?[, ]+\s*-?\d{1,3}([.,]\d+)?\s*(E|O|W)?/i.test(
+      searchQuery.trim().replace(/°/g, ' ')
+    );
+    if (looksLikeCoords && !parseCoordinatesInput(searchQuery)) {
+      setStatusText('Coordenadas inválidas: revisá el rango (lat -90..90, lng -180..180).');
+      addSystemLog('WARN', 'Maps', `Coordenadas pegadas fuera de rango o mal formadas: "${searchQuery}"`);
+      return;
+    }
     geocodeAddress(searchQuery);
   };
 

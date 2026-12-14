@@ -132,6 +132,97 @@ export function resetGoogleMapsUsage(config: AppConfig): AppConfig {
 
 const CONFIG_KEY = 'app_config_v1';
 
+/**
+ * Resultado de clasificar una respuesta de Google Geocoding API.
+ */
+export interface GoogleGeocodeOutcome {
+  ok: boolean;
+  status: string;
+  message: string;
+}
+
+/**
+ * Traduce el `status` de una respuesta de Google Geocoding a un mensaje claro para el operador.
+ * Solo `OK` con resultados se considera éxito (BR-004).
+ */
+export function classifyGeocodeResponse(data: any, httpStatus?: number): GoogleGeocodeOutcome {
+  const googleError = typeof data?.error_message === 'string' ? data.error_message : undefined;
+
+  if (httpStatus === 429 || data?.status === 'OVER_QUERY_LIMIT') {
+    return {
+      ok: false,
+      status: 'OVER_QUERY_LIMIT',
+      message: 'Google informó límite de consultas superado. Revisá la cuota del proyecto en Google Cloud.',
+    };
+  }
+  if (data?.status === 'REQUEST_DENIED') {
+    return {
+      ok: false,
+      status: 'REQUEST_DENIED',
+      message: `Clave de API rechazada por Google${googleError ? `: ${googleError}` : '. Verificá la clave y que la Geocoding API esté habilitada.'}`,
+    };
+  }
+  if (data?.status === 'INVALID_REQUEST') {
+    return {
+      ok: false,
+      status: 'INVALID_REQUEST',
+      message: `Solicitud inválida para Google${googleError ? `: ${googleError}` : '.'}`,
+    };
+  }
+  if (data?.status === 'OK' && Array.isArray(data.results) && data.results.length > 0) {
+    return { ok: true, status: 'OK', message: '¡Dirección localizada!' };
+  }
+  if (data?.status === 'ZERO_RESULTS' || (data?.status === 'OK' && Array.isArray(data.results) && data.results.length === 0)) {
+    return {
+      ok: false,
+      status: 'ZERO_RESULTS',
+      message: 'No se encontraron coordenadas para esta dirección.',
+    };
+  }
+  return {
+    ok: false,
+    status: data?.status || 'ERROR',
+    message: googleError || `La API respondió con estado no reconocido (${data?.status ?? 'sin status'}).`,
+  };
+}
+
+/**
+ * Indica si el texto *entero* parece un par de coordenadas, aunque esté fuera de rango.
+ * Es más laxo que `parseCoordinatesInput` (no valida rangos) y está anclado a toda la cadena,
+ * para no confundir direcciones como "Av. 9 de Julio 1234, 3000 Santa Fe" con coordenadas.
+ */
+export function looksLikeCoordinatePair(text: string): boolean {
+  const cleaned = text.trim().replace(/°/g, ' ').replace(/\s+/g, ' ');
+  return /^-?\d{1,3}(?:[.,]\d+)?\s*(?:N|S)?[, ]+\s*-?\d{1,3}(?:[.,]\d+)?\s*(?:E|O|W)?$/i.test(cleaned);
+}
+
+/**
+ * Intenta interpretar un texto como par de coordenadas "lat, lng" sin llamar a Google.
+ * Acepta coma o espacio como separador, símbolos de grado opcionales y hemisferios
+ * N/S/E/O/W. Devuelve null si no es un par válido o está fuera de rango (-90..90 / -180..180).
+ */
+export function parseCoordinatesInput(text: string): { lat: number; lng: number } | null {
+  const cleaned = text.trim().replace(/°/g, ' ').replace(/\s+/g, ' ');
+  const match = cleaned.match(
+    /^(-?\d{1,3}(?:\.\d+)?)\s*(N|S)?[, ]+\s*(-?\d{1,3}(?:\.\d+)?)\s*(E|O|W)?$/i
+  );
+  if (!match) return null;
+
+  let lat = Number(match[1]);
+  let lng = Number(match[3]);
+  const latHemi = (match[2] || '').toUpperCase();
+  const lngHemi = (match[4] || '').toUpperCase();
+  if (latHemi === 'S') lat = -Math.abs(lat);
+  if (latHemi === 'N') lat = Math.abs(lat);
+  if (lngHemi === 'S') return null; // emisorio solo en latitud
+  if (lngHemi === 'E') lng = Math.abs(lng);
+  if (lngHemi === 'O' || lngHemi === 'W') lng = -Math.abs(lng);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+
 export function getStoredAppConfig(): Partial<AppConfig> {
   try {
     if (typeof localStorage !== 'undefined') {

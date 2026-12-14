@@ -177,7 +177,7 @@ export function getAndreaniStatusConfig(status?: string | null): AndreaniStatusC
     case 'Pendiente de ingreso':
     case 'Pendiente':
       return {
-        label: 'Pendiente de ingreso',
+        label: 'Pendiente',
         hint: 'El envío se generó y está pendiente de ingreso a la red de Andreani.',
         badgeClass:
           'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',

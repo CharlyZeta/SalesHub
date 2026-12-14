@@ -432,13 +432,42 @@ export function createWooService(options = {}) {
   const readState = () => readJson(statePath) || {};
   const writeState = (state) => writeJson(statePath, { ...readState(), ...state });
 
+  // dueAt es el umbral: se ejecuta en el primer tick que lo alcance, no necesariamente en ese segundo.
+  function getSchedule(config, state) {
+    if (options.schedulerEnabled === false || !config?.autoSync || !config.url) {
+      return { state: 'disabled', dueAt: null, reason: 'deshabilitado' };
+    }
+    if (!config.consumerKey || !config.consumerSecret) {
+      return { state: 'disabled', dueAt: null, reason: 'faltan credenciales' };
+    }
+    if (running) return { state: 'running', dueAt: null, reason: 'sincronización en curso' };
+
+    const failures = state.failures || 0;
+    const lastAttempt = Date.parse(state.lastAttempt);
+    if (failures > 0 && Number.isFinite(lastAttempt)) {
+      const backoffMs = Math.min(60_000 * 2 ** (failures - 1), 30 * 60_000);
+      return {
+        state: 'retry',
+        dueAt: lastAttempt + backoffMs,
+        reason: `backoff activo (${Math.round(backoffMs / 60000)} min)`,
+      };
+    }
+
+    const lastSync = Date.parse(state.lastSync);
+    if (!Number.isFinite(lastSync)) return { state: 'first', dueAt: null };
+    const configuredHours = Number(config.intervalHours);
+    const intervalHours = Number.isFinite(configuredHours) && configuredHours > 0 ? configuredHours : 1;
+    return { state: 'interval', dueAt: lastSync + intervalHours * 3600_000, reason: 'todavía no corresponde' };
+  }
+
   /** Config pública: nunca expone las credenciales. */
-  function getStatus() {
+  function getStatus(now = Date.now()) {
     const config = readConfig();
     const state = readState();
     const intervalHours = config?.intervalHours || 1;
     const lastSync = state.lastSync || null;
-    const nextRunAt = lastSync ? new Date(new Date(lastSync).getTime() + intervalHours * 3600_000).toISOString() : null;
+    const schedule = getSchedule(config, state);
+    const nextRunAt = schedule.dueAt !== null && schedule.dueAt > now ? new Date(schedule.dueAt).toISOString() : null;
 
     return {
       configured: Boolean(config?.url),
@@ -447,6 +476,8 @@ export function createWooService(options = {}) {
       intervalHours,
       url: config?.url || '',
       lastSync,
+      scheduleState: schedule.state,
+      schedulerEnabled: options.schedulerEnabled !== false,
       nextRunAt,
       lastError: state.lastError || null,
       lastCounts: state.lastCounts || null,
@@ -601,23 +632,9 @@ export function createWooService(options = {}) {
 
   /** Sincroniza solo si la programación lo pide (usado por el temporizador del servidor). */
   async function runSyncIfDue(now = Date.now()) {
-    const config = readConfig();
-    if (!config?.autoSync || !config.url) return { ran: false, reason: 'deshabilitado' };
-    const state = readState();
-    const intervalMs = (config.intervalHours || 1) * 3600_000;
-    const last = state.lastSync ? new Date(state.lastSync).getTime() : 0;
-
-    // Si viene fallando, se reintenta con backoff (1, 2, 4, ... 30 min) en lugar de
-    // golpear el endpoint roto en cada tick.
-    const failures = state.failures || 0;
-    if (failures > 0) {
-      const backoffMs = Math.min(60_000 * 2 ** (failures - 1), 30 * 60_000);
-      const lastAttempt = state.lastAttempt ? new Date(state.lastAttempt).getTime() : 0;
-      if (now - lastAttempt < backoffMs) {
-        return { ran: false, reason: `backoff activo (${Math.round(backoffMs / 60000)} min)` };
-      }
-    } else if (now - last < intervalMs) {
-      return { ran: false, reason: 'todavía no corresponde' };
+    const schedule = getSchedule(readConfig(), readState());
+    if (schedule.state === 'disabled' || schedule.state === 'running' || schedule.dueAt > now) {
+      return { ran: false, reason: schedule.reason };
     }
 
     const result = await runSync({ reason: 'programada' });

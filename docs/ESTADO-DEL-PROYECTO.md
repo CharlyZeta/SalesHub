@@ -4,7 +4,11 @@ Documento de **handoff**: qué se hizo, cómo quedó el repositorio y qué sigue
 Pensado para retomar el trabajo en cualquier momento (o para que otra persona entienda
 el punto exacto en el que está el desarrollo).
 
-**Última actualización:** 2026-11-05
+**Última actualización:** 2026-12-14
+**En curso (sin commitear):** FEAT-ENTREGAS-001 (servidor) completo, 24/24, 346 tests. Siguen
+FEAT-ENTREGAS-002 (vistas), 003 (conexión de la app; falta definir restaurar copias sin `uid`)
+y 004 (sesión en backup/WooCommerce/Andreani; falta definir Andreani sin sesión), los tres en
+DRAFT/GATE. No exponer el servidor antes de 004.
 **Versión del proyecto:** 0.0.33
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
@@ -142,6 +146,37 @@ leía `rolActual`, un campo que nadie escribía), **FIX-CI-001/002** (CI manual 
 Assumptions`, mapa por capas) y se validan/aprueban con el CLI: `sdd validate`, `sdd approve`,
 `sdd review`. `.sdd/config.json` declara `test_dirs: ["src/__tests__"]` para que la cobertura
 encuentre los tests.
+
+---
+
+### 2.11 Copias, horario WooCommerce y detalle rápido de cobros (2026-11-18)
+
+- **FIX-BACKUP-001:** las copias nuevas incluyen Encargos. Antes de restaurar se valida la copia;
+  una copia antigua sin reservas avisa de la omisión y conserva las actuales. Si ambos destinos
+  de guardado fallan, no se avanza la fecha de la última copia exitosa.
+- **FIX-WOO-HORA-001:** el próximo intento que informa el servidor usa el mismo cálculo que el
+  temporizador (intervalo o espera tras fallo). Se muestra en hora de Buenos Aires.
+- **FEAT-COBROS-ITEMS-001:** el número de factura en Cobros pendientes muestra nombres y
+  cantidades de los productos de la venta al pasar el puntero o llegar con Tab.
+
+---
+
+### 2.12 Análisis SonarQube a pedido — en pausa para reinicio (2026-11-24)
+
+- Contrato creado y validado: `contracts/FEAT-SONAR-001.md`, actualmente **DRAFT / GATE**. Falta
+  aprobación humana explícita para pasar a **APPROVED / LOOP** e implementar archivos.
+- Opción elegida: **SonarQube Community Build con Docker**, comando manual `npm run analyze`, sin
+  integración automática al pre-commit ni al CI. Alcance: solo código propio; excluir backups,
+  `data`, logs, `dist`, `coverage`, `node_modules`, `graphify-out` y mirror de Andreani.
+- Cambio previo disponible en el árbol: etiqueta del estado de envío cambió de “Pendiente de
+  ingreso” a **“Pendiente”** en [andreaniStatusMapper.ts](../src/utils/andreaniStatusMapper.ts).
+  Mapper tests, lint y build estaban en verde; no se hizo commit ni push.
+- Estado detectado antes del reinicio: Docker CLI instalado pero daemon apagado; WSL no
+  disponible; RAM libre aproximada 1,7 GB sobre 13,9 GB totales. Tras reiniciar, verificar:
+  `docker info --format '{{.ServerVersion}}'`, `wsl --status` y memoria disponible. No iniciar
+  Docker Desktop ni consumir recursos hasta confirmar capacidad.
+- Prompt sugerido al retomar: **“Retomamos SalesHub. Leé AGENTS.md, docs/ESTADO-DEL-PROYECTO.md
+  y contracts/FEAT-SONAR-001.md. Confirmá Docker/WSL/RAM y seguimos con FEAT-SONAR-001.”**
 
 ---
 

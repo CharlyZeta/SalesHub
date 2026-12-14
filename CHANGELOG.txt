@@ -4,6 +4,13 @@ Todas las mejoras y fixes notables del proyecto.
 
 El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semántico.
 
+## [Sin publicar]
+
+- **FEAT-ENTREGAS-001:** servidor para entregas: usuarios propios (`scripts/crear-usuario.mjs`), login con sesión y roles, sincronización y restauración de ventas, consulta y registro de reparto, y copia de `data/` en cada backup. Todavía sin pantallas. No exponer el servidor fuera del equipo hasta FEAT-ENTREGAS-004.
+- **FIX-BACKUP-001:** incluir Encargos (reservas de mercadería) en las copias; validar la restauración y no registrar un éxito si ningún destino confirma el guardado.
+- **FIX-WOO-HORA-001:** mostrar el próximo intento de sincronización de WooCommerce según la programación efectiva y en hora de Buenos Aires.
+- **FEAT-COBROS-ITEMS-001:** consultar los productos y cantidades de una factura desde Cobros pendientes con el puntero o el teclado.
+
 ## [0.0.32] - 2026-10-15
 
 ### feat

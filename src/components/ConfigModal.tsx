@@ -3,7 +3,16 @@ import { X, Settings, Sliders, Building2, ShieldCheck, Database, Check, Users, S
 import { AppConfig, SecurityConfig, GoogleMapsUsage, UserRole } from '../types';
 import { INITIAL_COMPANY_CONFIG } from '../data/initialData';
 import { hashPin, isHashedPin, verifyPin, verifyPassword } from '../utils/security';
-import { BackupItem, listAllBackups, runBackup, restoreBackup, deleteFromIndexedDb } from '../utils/backupService';
+import {
+  BackupItem,
+  listAllBackups,
+  runBackup,
+  restoreBackup,
+  deleteFromIndexedDb,
+  describeBackupDestinations,
+} from '../utils/backupService';
+import { backupRestoreWarning } from '../utils/backupState';
+import type { BackupInput, RestorableAppState } from '../utils/backupState';
 import { addSystemLog } from '../utils/logger';
 import { canManageSecurity, hayAdminConCredencialesSeguras } from '../utils/securityAccess';
 import { DEFAULT_ADMIN_CREDENTIALS, ensureDefaultAdminExists } from '../services/userService';
@@ -20,8 +29,8 @@ interface ConfigModalProps {
   config: AppConfig;
   onSaveConfig: (newConfig: AppConfig) => void;
   onOpenImport?: () => void;
-  onRestoreBackup: (state: any) => void;
-  fullAppState: any;
+  onRestoreBackup: (state: RestorableAppState) => void;
+  fullAppState: BackupInput;
   currentRole?: UserRole;
 }
 
@@ -241,7 +250,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
       if (res.successServer || res.successIndexedDb) {
         setBackupStatus({
           type: 'success',
-          message: `Copia manual creada con éxito: ${res.filename} (${res.successServer ? 'Disco' : ''} ${res.successIndexedDb ? 'IndexedDB' : ''})`,
+          message: `Copia manual creada: ${res.filename}. ${describeBackupDestinations(res)}`,
         });
         loadBackups();
       } else {
@@ -259,19 +268,14 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   };
 
   const handleRestore = async (item: BackupItem) => {
-    if (
-      confirm(
-        `¿ATENCIÓN: Confirma restaurar la copia de seguridad "${item.filename}"?\n\nEsto reemplazará todas las ventas, clientes, catálogo y configuración actuales de forma irreversible.`
-      )
-    ) {
-      try {
-        const restoredState = await restoreBackup(item);
-        onRestoreBackup(restoredState);
-        alert('¡Copia de seguridad restaurada correctamente! La aplicación se recargará con los nuevos datos.');
-        onClose();
-      } catch (e: any) {
-        alert(`Error al restaurar: ${e.message}`);
-      }
+    try {
+      const restoredState = await restoreBackup(item);
+      if (!confirm(`¿Restaurar la copia "${item.filename}"?\n\n${backupRestoreWarning(restoredState)}`)) return;
+      onRestoreBackup(restoredState);
+      alert('Copia de seguridad restaurada correctamente.');
+      onClose();
+    } catch (error) {
+      alert(`Error al restaurar: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 

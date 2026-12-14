@@ -50,6 +50,17 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // data/ y backups/ están dentro de la raíz: el dev server no debe servirlos
+      // (FEAT-ENTREGAS-001 BR-007). Los primeros patrones son los de Vite por defecto.
+      fs: {
+        deny: [
+          '.env',
+          '.env.*',
+          '*.{crt,pem}',
+          '**/.git/**',
+          ...['data', 'backups'].map((dir) => `${path.resolve(__dirname, dir).split(path.sep).join('/')}/**`),
+        ],
+      },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify: file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

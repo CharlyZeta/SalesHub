@@ -179,7 +179,8 @@ describe('API WooCommerce del servidor (Fix E)', () => {
     const status = (await call(createReq({ url: '/api/woo/status' }), { dataDir })).json();
     expect(status.lastError).toBeNull();
     expect(status.lastCounts).toEqual({ products: 1, customers: 1 });
-    expect(status.nextRunAt).toBeTruthy();
+    expect(status.schedulerEnabled).toBe(false);
+    expect(status.nextRunAt).toBeNull();
   });
 
   it('registra el error y no deja snapshot cuando la API falla', async () => {
@@ -411,6 +412,13 @@ describe('Programación del servidor (runSyncIfDue)', () => {
     expect(second.ran).toBe(false);
     expect(String(second.reason)).toContain('backoff');
     expect(failingFetch.mock.calls.length).toBe(callsAfterFirst);
+
+    const retry = service.getStatus();
+    expect(retry.scheduleState).toBe('retry');
+    expect(retry.nextRunAt).not.toBeNull();
+    const retryAt = Date.parse(retry.nextRunAt!);
+    expect((await service.runSyncIfDue(retryAt - 1)).ran).toBe(false);
+    expect(service.getStatus(retryAt).nextRunAt).toBeNull();
 
     // Cumplido el backoff (1 min para el primer fallo) sí reintenta
     const third = await service.runSyncIfDue(Date.now() + 61_000);

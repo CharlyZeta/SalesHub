@@ -4,6 +4,7 @@ import { CatalogProduct, Customer, WooCommerceConfig, UserRole } from '../types'
 import { formatCurrency } from '../utils/formatters';
 import { fetchWooCommerceProducts, fetchWooCommerceCustomers } from '../utils/wooCommerceApi';
 import { addSystemLog } from '../utils/logger';
+import { formatWooScheduleTime, hasActiveWooScheduler } from '../utils/wooScheduleDisplay';
 
 interface WooCommerceModalProps {
   isOpen: boolean;
@@ -65,6 +66,8 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
     nextRunAt: string | null;
   }>({ available: false, autoSync: false, lastSync: null, lastError: null, nextRunAt: null });
 
+  const nextWooTime = formatWooScheduleTime(serverStatus.nextRunAt);
+
   // W3: autoguardado. Los ajustes se persisten solos (con debounce) en cuanto cambian, así
   // nadie pierde la programación por cerrar el modal sin pulsar "Guardar Ajustes".
   const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -105,7 +108,7 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
       const data = await res.json();
       setServerStatus({
         available: true,
-        autoSync: Boolean(data?.status?.autoSync),
+        autoSync: hasActiveWooScheduler(data?.status),
         lastSync: data?.status?.lastSync ?? null,
         lastError: data?.status?.lastError ?? null,
         nextRunAt: data?.status?.nextRunAt ?? null,
@@ -113,7 +116,9 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
       addSystemLog(
         'SYNC',
         'WooCommerce',
-        `Configuración publicada al servidor: la sincronización programada (cada ${cfg.syncIntervalHours || 1} h) correrá aunque la aplicación esté cerrada.`
+        hasActiveWooScheduler(data?.status)
+          ? `Configuración publicada: el servidor sincronizará cada ${cfg.syncIntervalHours || 1} h aunque la aplicación esté cerrada.`
+          : 'Configuración publicada sin un temporizador de servidor activo.'
       );
       return true;
     } catch {
@@ -171,10 +176,10 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Al abrir el modal, consultamos el estado del servidor (si está disponible).
+  // Refrescar el horario mientras el panel permanezca abierto.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const refreshStatus = async () => {
       try {
         const res = await fetch('/api/woo/status');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -182,7 +187,7 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
         if (cancelled) return;
         setServerStatus({
           available: true,
-          autoSync: Boolean(status.autoSync),
+          autoSync: hasActiveWooScheduler(status),
           lastSync: status.lastSync ?? null,
           lastError: status.lastError ?? null,
           nextRunAt: status.nextRunAt ?? null,
@@ -190,9 +195,12 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
       } catch {
         if (!cancelled) setServerStatus((prev) => ({ ...prev, available: false }));
       }
-    })();
+    };
+    void refreshStatus();
+    const statusTimer = window.setInterval(refreshStatus, 60_000);
     return () => {
       cancelled = true;
+      window.clearInterval(statusTimer);
     };
   }, []);
 
@@ -218,7 +226,7 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
       const statusData = await configRes.json();
       setServerStatus({
         available: true,
-        autoSync: Boolean(statusData?.status?.autoSync),
+        autoSync: hasActiveWooScheduler(statusData?.status),
         lastSync: statusData?.status?.lastSync ?? null,
         lastError: statusData?.status?.lastError ?? null,
         nextRunAt: statusData?.status?.nextRunAt ?? null,
@@ -239,7 +247,7 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
         const st = await statusAfter.json();
         setServerStatus({
           available: true,
-          autoSync: Boolean(st.autoSync),
+          autoSync: hasActiveWooScheduler(st),
           lastSync: st.lastSync ?? null,
           lastError: st.lastError ?? null,
           nextRunAt: st.nextRunAt ?? null,
@@ -575,7 +583,9 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
                       }
                     >
                       {serverStatus.autoSync
-                        ? `sincroniza solo${serverStatus.nextRunAt ? ` · próxima ${new Date(serverStatus.nextRunAt).toLocaleTimeString()}` : ''}`
+                        ? nextWooTime
+                          ? `sincroniza solo · ${serverStatus.lastError ? 'reintento' : 'próxima'} ${nextWooTime} (Buenos Aires)`
+                          : 'sincroniza solo · sin hora futura confirmada'
                         : 'disponible (programación inactiva)'}
                     </span>
                   ) : (

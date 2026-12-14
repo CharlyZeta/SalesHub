@@ -1,14 +1,16 @@
-import { Sale, Budget, Customer, CatalogProduct, AppConfig, WooCommerceConfig } from '../types';
+import type { AppConfig } from '../types';
+import { createBackupState, parseBackupState } from './backupState';
+import type { BackupInput, FullAppState, RestorableAppState } from './backupState';
 import { addSystemLog } from './logger';
 
-export interface FullAppState {
-  sales: Sale[];
-  catalog: CatalogProduct[];
-  budgets: Budget[];
-  customers: Customer[];
-  config: AppConfig;
-  wooConfig: WooCommerceConfig;
+export interface BackupResult {
+  filename: string;
+  successServer: boolean;
+  successIndexedDb: boolean;
 }
+
+export const describeBackupDestinations = ({ successServer, successIndexedDb }: BackupResult): string =>
+  `Disco: ${successServer ? 'guardado' : 'no guardado'}; navegador: ${successIndexedDb ? 'guardado' : 'no guardado'}.`;
 
 export interface BackupItem {
   filename: string;
@@ -58,13 +60,17 @@ export const saveToIndexedDb = async (filename: string, data: FullAppState): Pro
       data,
     };
 
-    const request = store.put(item);
-    request.onsuccess = () => {
-      // Rotación best-effort: nunca bloquea ni invalida el guardado de la copia.
+    transaction.oncomplete = () => {
+      db.close();
+      // La copia existe solo después de confirmar la transacción, no al terminar put().
       pruneIndexedDbBackups().catch(() => undefined);
       resolve();
     };
-    request.onerror = () => reject(request.error);
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error ?? new Error('Se canceló la copia en IndexedDB.'));
+    };
+    store.put(item);
   });
 };
 
@@ -91,7 +97,7 @@ export const listFromIndexedDb = async (): Promise<BackupItem[]> => {
 };
 
 // Retrieve specific backup from IndexedDB
-export const getFromIndexedDb = async (filename: string): Promise<FullAppState> => {
+export const getFromIndexedDb = async (filename: string): Promise<unknown> => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, 'readonly');
@@ -188,7 +194,7 @@ export const listFromBackend = async (): Promise<BackupItem[]> => {
   }
 };
 
-export const getFromBackend = async (filename: string): Promise<FullAppState> => {
+export const getFromBackend = async (filename: string): Promise<unknown> => {
   const response = await fetch('/api/backup/restore', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -203,63 +209,63 @@ export const getFromBackend = async (filename: string): Promise<FullAppState> =>
 // --- Unified runners ---
 
 // Generate a new backup manual or auto
-export const runBackup = async (
-  state: FullAppState
-): Promise<{ filename: string; successServer: boolean; successIndexedDb: boolean }> => {
-  const dateStr = new Date().toISOString().split('T')[0];
-  const timeStr = new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
-  const filename = `backup-${dateStr}-${timeStr}.json`;
-
+export const runBackup = async (state: BackupInput): Promise<BackupResult> => {
+  // Leer los encargos al disparar la copia (manual, arranque o por operación), no al renderizar.
+  const snapshot = createBackupState(state);
+  const now = new Date();
+  const dateStr = now.toISOString().split('T')[0];
+  const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '-');
+  let filename = `backup-${dateStr}-${timeStr}.json`;
   let successServer = false;
   let successIndexedDb = false;
 
-  // 1. Try to save to Server
   try {
-    const serverResult = await saveToBackend(state);
-    if (serverResult && serverResult.success) {
+    const serverResult = await saveToBackend(snapshot);
+    if (serverResult?.success === true) {
       successServer = true;
+      filename = serverResult.filename || filename;
     }
-  } catch (e: any) {
-    console.warn('Servidor de desarrollo no disponible para backup en disco.', e);
+  } catch (error) {
+    console.warn('No se pudo guardar la copia en disco.', error);
   }
 
-  // 2. Always save to IndexedDB
   try {
-    await saveToIndexedDb(filename, state);
+    await saveToIndexedDb(filename, snapshot);
     successIndexedDb = true;
-    addSystemLog('INFO', 'BACKUP', `Copia de seguridad local (IndexedDB) guardada: ${filename}`);
-  } catch (e: any) {
-    console.error('Error al guardar backup en IndexedDB del navegador.', e);
-    addSystemLog('ERROR', 'BACKUP', `Error al guardar copia de seguridad en navegador: ${e?.message || e}`);
+  } catch (error) {
+    console.warn('No se pudo guardar la copia en el navegador.', error);
   }
 
-  return { filename, successServer, successIndexedDb };
+  const result = { filename, successServer, successIndexedDb };
+  const destinations = describeBackupDestinations(result);
+  if (successServer || successIndexedDb) {
+    addSystemLog(successServer && successIndexedDb ? 'INFO' : 'WARN', 'BACKUP', `Copia ${filename}. ${destinations}`);
+  } else {
+    addSystemLog('ERROR', 'BACKUP', `No se creó la copia de seguridad. ${destinations}`);
+  }
+  return result;
 };
 
 // List unified backups
 export const listAllBackups = async (): Promise<BackupItem[]> => {
-  const dbItems = await listFromIndexedDb();
-  const serverItems = await listFromBackend();
+  const [dbItems, serverItems] = await Promise.all([listFromIndexedDb().catch(() => []), listFromBackend()]);
 
   // Merge and sort by date descending
   return [...serverItems, ...dbItems].sort((a, b) => b.date.localeCompare(a.date));
 };
 
 // Restore a backup
-export const restoreBackup = async (item: BackupItem): Promise<FullAppState> => {
-  if (item.source === 'server') {
-    return getFromBackend(item.filename);
-  } else {
-    return getFromIndexedDb(item.filename);
-  }
+export const restoreBackup = async (item: BackupItem): Promise<RestorableAppState> => {
+  const data = await (item.source === 'server' ? getFromBackend(item.filename) : getFromIndexedDb(item.filename));
+  return parseBackupState(data);
 };
 
 // Auto backup trigger logic
 export const checkAndTriggerAutoBackup = async (
   opsCount: number,
   config: AppConfig,
-  state: FullAppState
-): Promise<{ triggered: boolean; filename?: string }> => {
+  state: BackupInput
+): Promise<{ triggered: false } | (BackupResult & { triggered: true })> => {
   const backupConf = config.backup;
   if (!backupConf || !backupConf.autoBackup) {
     return { triggered: false };
@@ -321,7 +327,7 @@ export const checkAndTriggerAutoBackup = async (
   if (shouldTrigger) {
     try {
       const res = await runBackup(state);
-      return { triggered: true, filename: res.filename };
+      if (res.successServer || res.successIndexedDb) return { triggered: true, ...res };
     } catch (e: any) {
       console.error('Fallo en backup automático:', e);
       addSystemLog('ERROR', 'BACKUP', `Fallo al ejecutar copia de seguridad automática: ${e?.message || e}`);

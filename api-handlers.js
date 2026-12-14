@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createWooService } from './server-woo.js';
+import { createVentasService, esRutaVentas } from './server-ventas.js';
 
 // ---------------------------------------------------------------------------
 // Configuración por contexto (inyectada por cada host)
@@ -28,7 +29,7 @@ export const API_DEFAULTS = {
   backupsDir: 'backups',
   /** Archivo donde se registran los errores de Andreani. */
   logFile: 'andreani_error.log',
-  /** Directorio de datos del servidor (config/estado/snapshot de WooCommerce). */
+  /** Directorio de datos del servidor (ventas, usuarios y WooCommerce). */
   dataDir: 'data',
   /** Política de retención de backups en disco. */
   retention: {
@@ -225,6 +226,11 @@ function pruneBackups(backupsDir, retention) {
 
 export { pruneBackups };
 
+/** Carpeta con la copia de data/ que acompaña a `backup-<marca>.json`. */
+function dataCopyName(backupFilename) {
+  return backupFilename.replace(/^backup-/, 'data-').replace(/\.json$/, '');
+}
+
 async function handleBackupList(req, res, backupsDir) {
   try {
     if (!fs.existsSync(backupsDir)) {
@@ -251,7 +257,7 @@ async function handleBackupList(req, res, backupsDir) {
   }
 }
 
-async function handleBackupSave(req, res, backupsDir, retention) {
+async function handleBackupSave(req, res, backupsDir, retention, ventas) {
   try {
     const data = await readJsonBody(req);
     if (!data) {
@@ -268,8 +274,14 @@ async function handleBackupSave(req, res, backupsDir, retention) {
     const filename = `backup-${dateStr}-${timeStr}.json`;
     fs.writeFileSync(path.join(backupsDir, filename), JSON.stringify(data, null, 2), 'utf-8');
 
+    // Copia de data/ (ventas y usuarios) que queda en el servidor, sin ruta de descarga (BR-007).
+    await ventas.copiarDatos(path.join(backupsDir, dataCopyName(filename)));
+
     // Rotación: conserva las N copias más recientes y nunca borra las recientes.
     const pruned = pruneBackups(backupsDir, retention);
+    for (const old of pruned) {
+      fs.rmSync(path.join(backupsDir, dataCopyName(old)), { recursive: true, force: true });
+    }
 
     sendJson(res, 200, { success: true, filename, timestamp: new Date().toISOString(), pruned });
   } catch (err) {
@@ -392,7 +404,7 @@ function getWooService(dataDir, injected) {
   if (injected) return injected;
   const key = path.resolve(dataDir);
   if (!wooServices.has(key)) {
-    wooServices.set(key, createWooService({ dataDir: key }));
+    wooServices.set(key, createWooService({ dataDir: key, schedulerEnabled: false }));
   }
   return wooServices.get(key);
 }
@@ -446,6 +458,21 @@ async function handleWooSyncNow(req, res, svc) {
 }
 
 // ---------------------------------------------------------------------------
+// Ventas, sesión y reparto (FEAT-ENTREGAS-001)
+// ---------------------------------------------------------------------------
+
+/** Una instancia por dataDir: conserva las sesiones y la cola de escrituras. */
+const ventasServices = new Map();
+
+function getVentasService(dataDir) {
+  const key = path.resolve(dataDir);
+  if (!ventasServices.has(key)) {
+    ventasServices.set(key, createVentasService({ dataDir: key }));
+  }
+  return ventasServices.get(key);
+}
+
+// ---------------------------------------------------------------------------
 // Router principal
 // ---------------------------------------------------------------------------
 
@@ -455,7 +482,7 @@ async function handleWooSyncNow(req, res, svc) {
  *
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
- * @param {{ backupsDir?: string, logFile?: string, dataDir?: string, retention?: { maxFiles?: number, minAgeDays?: number } }} [options]
+ * @param {{ backupsDir?: string, logFile?: string, dataDir?: string, retention?: { maxFiles?: number, minAgeDays?: number }, ventas?: ReturnType<typeof createVentasService> }} [options]
  * @returns {Promise<boolean>}
  */
 export async function handleApiRequest(req, res, options = {}) {
@@ -465,6 +492,14 @@ export async function handleApiRequest(req, res, options = {}) {
   // Solo se responsabiliza por el espacio /api/*
   if (!pathname.startsWith('/api/')) {
     return false;
+  }
+
+  const ventasSvc = options.ventas || getVentasService(dataDir);
+
+  // --- Ventas, sesión y reparto ---
+  if (esRutaVentas(pathname)) {
+    await ventasSvc.handle(req, res);
+    return true;
   }
 
   // --- Backups ---
@@ -477,7 +512,7 @@ export async function handleApiRequest(req, res, options = {}) {
     if (pathname === '/api/backup/restore') {
       await handleBackupRestore(req, res, backupsDir);
     } else {
-      await handleBackupSave(req, res, backupsDir, retention);
+      await handleBackupSave(req, res, backupsDir, retention, ventasSvc);
     }
     return true;
   }

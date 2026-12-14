@@ -58,16 +58,13 @@ process.on('unhandledRejection', (reason) => {
   console.error('[server] Promesa rechazada sin manejar (el servidor sigue vivo):', reason?.message || reason);
 });
 
-/**
- * Servicio de sincronización de WooCommerce (W2/Fix E). Una única instancia compartida
- * por las rutas de la API y por el temporizador de programación.
- */
-const woo = createWooService({ dataDir: DATA_DIR });
-
 /** Cada cuánto el servidor evalúa si corresponde sincronizar (por defecto 60 s). */
 const WOO_TICK_MS = Number(process.env.WOO_TICK_MS || 60_000);
 /** `WOO_SCHEDULER=off` desactiva la programación del servidor. */
 const WOO_SCHEDULER_ENABLED = (process.env.WOO_SCHEDULER || 'on').toLowerCase() !== 'off';
+
+/** Una única instancia compartida por las rutas de la API y el temporizador. */
+const woo = createWooService({ dataDir: DATA_DIR, schedulerEnabled: WOO_SCHEDULER_ENABLED });
 
 // ---------------------------------------------------------------------------
 // Servicio de archivos estáticos

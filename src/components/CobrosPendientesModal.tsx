@@ -7,6 +7,7 @@ import { getEstadoPago, getSaldo, getTotalCobrado } from '../utils/salePayments'
 import { claveCliente } from '../utils/cuentaCorriente';
 import { exportarCobrosPendientesPDF } from '../utils/pdfCobros';
 import { PaymentStatusBadge } from './payments/PaymentStatusBadge';
+import { InvoiceProductsTooltip } from './payments/InvoiceProductsTooltip';
 
 export interface CobrosPendientesModalProps {
   sales: Sale[];
@@ -195,7 +196,9 @@ export const CobrosPendientesModal: React.FC<CobrosPendientesModalProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="p-2.5 font-mono text-slate-600 dark:text-slate-400">{s.numeroFactura || s.id}</td>
+                      <td className="p-2.5 font-mono text-slate-600 dark:text-slate-400">
+                        <InvoiceProductsTooltip sale={s} />
+                      </td>
                       <td className="p-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
                         {formatCurrency(s.montoTotal)}
                       </td>

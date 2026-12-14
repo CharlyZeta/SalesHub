@@ -49,7 +49,11 @@ export interface SalePayment {
   registradoPor?: string;
 }
 
+export type DeliveryStatus = 'Pendiente' | 'Entregado' | 'Rechazado/Cancelado';
+
 export interface Sale {
+  /** Identificador interno único y no reutilizable que usa el servidor (FEAT-ENTREGAS-001). */
+  uid?: string;
   id: string;
   fecha: string; // ISO String YYYY-MM-DD
   clienteId: string; // e.g. "CLI-1002"
@@ -85,6 +89,14 @@ export interface Sale {
   };
 
   notas?: string;
+  /** Entrega (FEAT-ENTREGAS-001): en el servidor solo la modifica PATCH /api/reparto/ventas/:uid. */
+  estadoEntrega?: DeliveryStatus;
+  observaciones?: string;
+  /** Campos técnicos internos (también `entregaPor`): no son una fecha de entrega visible. */
+  entregaActualizadaEn?: string;
+  entregaPor?: string;
+  /** Lápida: la venta se conserva en el servidor pero no aparece en consultas. */
+  deleted?: boolean;
   creadoEn: string;
   andreaniStatus?: string;
   andreaniLastCheck?: string;
@@ -204,7 +216,7 @@ export interface Budget {
   creadoEn: string;
 }
 
-export type UserRole = 'ADMIN' | 'OPERADOR';
+export type UserRole = 'ADMIN' | 'OPERADOR' | 'REPARTO';
 
 export type AuthMode = 'hibrido_pin_o_password' | 'solo_password' | 'solo_pin';
 
