@@ -12,9 +12,10 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
-import { Sale, Customer, AppConfig } from '../types';
+import { Sale, Customer, AppConfig, SaleRemito } from '../types';
 import { formatDate } from '../utils/formatters';
 import { addSystemLog } from '../utils/logger';
+import { resumenPorProducto, totalesEntrega } from '../utils/remitosParciales';
 
 interface RemitoModalProps {
   isOpen: boolean;
@@ -22,9 +23,21 @@ interface RemitoModalProps {
   sale: Sale | null;
   customers?: Customer[];
   config?: AppConfig;
+  /** Remito parcial a imprimir (FEAT-REMITOS-001). Sin remito se imprime el remito completo de siempre. */
+  remito?: SaleRemito | null;
+  /** Abre el formulario de nuevo remito parcial; solo se pasa si el usuario puede escribir en ventas. */
+  onNuevoParcial?: (sale: Sale) => void;
 }
 
-export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale, customers = [], config }) => {
+export const RemitoModal: React.FC<RemitoModalProps> = ({
+  isOpen,
+  onClose,
+  sale,
+  customers = [],
+  config,
+  remito,
+  onNuevoParcial,
+}) => {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -61,6 +74,18 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
   } else {
     direccionEntrega = 'Domicilio no especificado';
   }
+
+  const esParcial = Boolean(remito);
+  const resumen = esParcial ? resumenPorProducto(sale) : [];
+  const totales = esParcial ? totalesEntrega(sale) : null;
+  const filasParcial = remito
+    ? remito.items.map((it) => ({
+        cantidad: it.cantidad,
+        fila: resumen.find((r) => r.productoId === it.productoId),
+      }))
+    : [];
+  const numeroRemito = remito ? remito.numero : `R0001-${(sale.id.replace(/\D/g, '') || '00000001').padStart(8, '0')}`;
+  const sufijoArchivo = remito ? `${sale.id}_${remito.numero}` : sale.id;
 
   const isAndreani = sale.metodoEnvio?.toLowerCase().includes('andreani');
   const hasTracking = Boolean(sale.numeroSeguimiento && sale.numeroSeguimiento.trim() !== '');
@@ -111,7 +136,7 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
       const { toPng } = await import('html-to-image');
       const { jsPDF } = await import('jspdf');
 
-      const filename = `Remito_${sale.id}.pdf`;
+      const filename = `Remito_${sufijoArchivo}.pdf`;
 
       // Mismo mecanismo que el presupuesto para evitar problemas de viewport/márgenes
       let printArea = document.getElementById('print-area-remito');
@@ -207,6 +232,16 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
           </div>
 
           <div className="flex items-center gap-2">
+            {onNuevoParcial && (
+              <button
+                type="button"
+                onClick={() => onNuevoParcial(sale)}
+                className="bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs px-3.5 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs border border-slate-700"
+              >
+                <Package className="w-4 h-4 text-amber-400" />
+                <span>Nuevo remito parcial</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDownloadPdf}
@@ -356,18 +391,18 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
 
                 {/* Right Column: Remito Nº & Logistics */}
                 <div className="col-span-6 p-3 pl-6 text-[10px] space-y-1">
-                  <div className="text-base font-black text-right uppercase tracking-wider mb-1">REMITO DE ENTREGA</div>
+                  <div className="text-base font-black text-right uppercase tracking-wider mb-1">
+                    {esParcial ? 'REMITO DE ENTREGA PARCIAL' : 'REMITO DE ENTREGA'}
+                  </div>
 
                   <div className="flex justify-between border-b border-slate-300 pb-1">
                     <span>Nº Remito Secuencial:</span>
-                    <strong className="font-mono text-xs">
-                      R0001-{(sale.id.replace(/\D/g, '') || '00000001').padStart(8, '0')}
-                    </strong>
+                    <strong className="font-mono text-xs">{numeroRemito}</strong>
                   </div>
 
                   <div className="flex justify-between pt-0.5">
                     <span className="font-semibold">Fecha de Despacho:</span>
-                    <strong className="font-mono">{formatDate(sale.fecha)}</strong>
+                    <strong className="font-mono">{formatDate(remito ? remito.fecha : sale.fecha)}</strong>
                   </div>
 
                   <div className="flex justify-between">
@@ -455,11 +490,34 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
                     <th className="p-1.5 border-r border-black w-14 text-center">Cant.</th>
                     <th className="p-1.5 border-r border-black w-28">Código / SKU</th>
                     <th className="p-1.5 border-r border-black">Descripción de los Productos Bultos / Detalle</th>
-                    <th className="p-1.5 text-center w-24">Estado</th>
+                    {esParcial ? (
+                      <>
+                        <th className="p-1.5 border-r border-black text-center w-16">Pedido</th>
+                        <th className="p-1.5 border-r border-black text-center w-16">Remitido</th>
+                        <th className="p-1.5 text-center w-16">Pendiente</th>
+                      </>
+                    ) : (
+                      <th className="p-1.5 text-center w-24">Estado</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300 font-sans text-[11px]">
-                  {sale.productos && sale.productos.length > 0 ? (
+                  {esParcial ? (
+                    filasParcial.map(({ cantidad, fila }, idx) => (
+                      <tr key={idx}>
+                        <td className="p-2 border-r border-black text-center font-mono font-bold text-xs">
+                          {cantidad}
+                        </td>
+                        <td className="p-2 border-r border-black font-mono text-[10px]">
+                          {fila?.sku || `PRD-${idx + 1}`}
+                        </td>
+                        <td className="p-2 border-r border-black font-medium">{fila?.nombre ?? '---'}</td>
+                        <td className="p-2 border-r border-black text-center font-mono">{fila?.vendido ?? 0}</td>
+                        <td className="p-2 border-r border-black text-center font-mono">{fila?.remitido ?? 0}</td>
+                        <td className="p-2 text-center font-mono font-bold">{fila?.pendiente ?? 0}</td>
+                      </tr>
+                    ))
+                  ) : sale.productos && sale.productos.length > 0 ? (
                     sale.productos.map((prod, idx) => (
                       <tr key={idx}>
                         <td className="p-2 border-r border-black text-center font-mono font-bold text-xs">
@@ -483,6 +541,23 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
               </table>
             </div>
 
+            {totales && (
+              <div className="border border-black p-2 mb-3 text-[10px] bg-slate-50 flex justify-between">
+                <span>
+                  <strong>Resumen del pedido (acumulado):</strong>
+                </span>
+                <span className="font-mono">
+                  Pedido {totales.pedido} · Remitido {totales.remitido} · Pendiente {totales.pendiente}
+                </span>
+              </div>
+            )}
+
+            {remito?.nota && (
+              <div className="border border-black p-2 mb-3 text-[10px] bg-slate-50">
+                <strong>Nota del remito:</strong> {remito.nota}
+              </div>
+            )}
+
             {/* Notes if any */}
             {sale.notas && (
               <div className="border border-black p-2 mb-3 text-[10px] bg-slate-50">
@@ -497,8 +572,8 @@ export const RemitoModal: React.FC<RemitoModalProps> = ({ isOpen, onClose, sale,
                 CONFORMIDAD DE RECEPCIÓN Y ENTREGA DE MERCADERÍA
               </div>
               <p className="text-[9.5px] italic text-slate-700 text-center leading-tight">
-                Declaro haber recibido de conformidad la totalidad de la mercadería especificada en este remito, en
-                perfecto estado, cantidad y funcionamiento.
+                Declaro haber recibido de conformidad {esParcial ? 'la mercadería' : 'la totalidad de la mercadería'}{' '}
+                especificada en este remito, en perfecto estado, cantidad y funcionamiento.
               </p>
 
               <div className="grid grid-cols-2 gap-8 pt-6 pb-2 text-[10px]">

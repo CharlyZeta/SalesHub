@@ -25,6 +25,7 @@ import { SaleCustomerSection } from './sales/SaleCustomerSection';
 import { SaleProductsSection } from './sales/SaleProductsSection';
 import { SaleBillingSection } from './sales/SaleBillingSection';
 import { crearPago } from '../utils/salePayments';
+import { validarEdicionVenta } from '../utils/remitosParciales';
 
 /** Clave del borrador autoguardado de la venta en curso (sobrevive recargas). */
 const SALE_DRAFT_KEY = 'app_sale_draft_v1';
@@ -430,8 +431,19 @@ const SaleFormModalInner: React.FC<SaleFormModalProps> = ({
           : cobradaEnElActo
             ? [crearPago({ monto: montoTotalCalculado, medio: metodoPago, nota: 'Cobro en el acto' })]
             : [],
+        // Remitos parciales: el formulario no los edita, se conservan tal cual (FEAT-REMITOS-001).
+        remitos: existingSale?.remitos,
+        estadoEnvioPrevio: existingSale?.estadoEnvioPrevio,
         creadoEn: existingSale ? existingSale.creadoEn : new Date().toISOString(),
       };
+
+      if (existingSale) {
+        const edicion = validarEdicionVenta(existingSale, candidateSale.productos);
+        if (!edicion.ok) {
+          alert(`⚠️ ${edicion.error}`);
+          return;
+        }
+      }
 
       const valResult = validateRequiredSaleFields(candidateSale);
       if (!valResult.isValid) {

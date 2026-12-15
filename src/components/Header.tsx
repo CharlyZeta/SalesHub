@@ -16,6 +16,7 @@ import {
   Sun,
   Moon,
   PackageSearch,
+  Truck,
 } from 'lucide-react';
 import { getMonthYearLabel } from '../utils/formatters';
 import { UserRole } from '../types';
@@ -37,6 +38,9 @@ interface HeaderProps {
   /** Acceso al listado de cobros pendientes (FEAT-PAY-002). */
   onOpenCobros?: () => void;
   cobrosPendientesCount?: number;
+  /** Acceso al listado de entregas pendientes (FEAT-REMITOS-001). */
+  onOpenEntregas?: () => void;
+  entregasPendientesCount?: number;
   onOpenConfig: () => void;
   onOpenLogs?: () => void;
   onLockApp?: () => void;
@@ -59,6 +63,8 @@ export const Header: React.FC<HeaderProps> = ({
   encargosPendientesCount = 0,
   onOpenCobros,
   cobrosPendientesCount = 0,
+  onOpenEntregas,
+  entregasPendientesCount = 0,
   onOpenConfig,
   onOpenLogs,
   onLockApp,
@@ -148,6 +154,24 @@ export const Header: React.FC<HeaderProps> = ({
               {cobrosPendientesCount > 0 && (
                 <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-white bg-rose-600 rounded-full leading-none">
                   {cobrosPendientesCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Entregas pendientes (FEAT-REMITOS-001) */}
+          {onOpenEntregas && canAccess('ventas') && (
+            <button
+              id="btn-entregas"
+              onClick={onOpenEntregas}
+              className="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-medium text-xs md:text-sm px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer relative"
+              title="Ventas con mercadería pendiente de entrega (remitos parciales)"
+            >
+              <Truck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span className="hidden md:inline">Entregas</span>
+              {entregasPendientesCount > 0 && (
+                <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-white bg-amber-600 rounded-full leading-none">
+                  {entregasPendientesCount}
                 </span>
               )}
             </button>

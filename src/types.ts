@@ -49,6 +49,22 @@ export interface SalePayment {
   registradoPor?: string;
 }
 
+/** Un remito parcial emitido sobre una venta (FEAT-REMITOS-001). */
+export interface SaleRemito {
+  id: string;
+  /** Correlativo global, formato R0001-NNNNNNNN. */
+  numero: string;
+  /** Fecha del remito (ISO YYYY-MM-DD). */
+  fecha: string;
+  items: { productoId: string; cantidad: number }[];
+  nota?: string;
+  creadoPor?: string;
+  /** Momento exacto del alta (ISO). */
+  creadoEn: string;
+  /** Presente solo si el remito fue anulado (BR-005). */
+  anulado?: { motivo: string; por: string; en: string };
+}
+
 export type DeliveryStatus = 'Pendiente' | 'Entregado' | 'Rechazado/Cancelado';
 
 export interface Sale {
@@ -109,6 +125,10 @@ export interface Sale {
    * Por eso una venta nueva siempre debe persistirse con `pagos: []`.
    */
   pagos?: SalePayment[];
+  /** Remitos parciales (FEAT-REMITOS-001). `undefined` o vacío ⇒ entrega única, fuera del aviso. */
+  remitos?: SaleRemito[];
+  /** Estado de envío previo al cierre automático por entrega completa (BR-007). */
+  estadoEnvioPrevio?: string;
 }
 
 export interface Customer {
@@ -305,6 +325,8 @@ export interface AppConfig {
   estadosEnvio?: string[];
   ultimoNumeroPresupuesto: number; // e.g. 311 for P0001-00000311
   puntoVentaPresupuesto: string; // e.g. "0001"
+  /** Último número de remito emitido (contador global, FEAT-REMITOS-001). */
+  ultimoNumeroRemito?: number;
   empresa?: CompanyConfig;
   seguridad?: SecurityConfig;
   backup?: BackupConfig;

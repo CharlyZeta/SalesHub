@@ -4,13 +4,13 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 87 archivos · 23.185 líneas.
+**Resumen:** 90 archivos · 24.023 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
 | `scripts/` | 7 | 763 |
-| `src/` | 3 | 1.212 |
-| `src/components/` | 22 | 9.657 |
+| `src/` | 3 | 1.336 |
+| `src/components/` | 24 | 10.141 |
 | `src/components/budget/` | 3 | 976 |
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 2 | 661 |
@@ -20,9 +20,9 @@
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
-| `src/hooks/` | 7 | 911 |
+| `src/hooks/` | 7 | 927 |
 | `src/services/` | 4 | 973 |
-| `src/utils/` | 22 | 3.663 |
+| `src/utils/` | 23 | 3.877 |
 
 ## `scripts/`
 
@@ -40,9 +40,9 @@
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
-| `App.tsx` | 823 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
+| `App.tsx` | 925 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
 | `main.tsx` | 42 | Punto de entrada de React (render del árbol en #root) | — |
-| `types.ts` | 347 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
+| `types.ts` | 369 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, SaleRemito, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
 
 ## `src/components/`
 
@@ -58,13 +58,15 @@
 | `ConfigModal.tsx` | 601 | Configuración del sistema: shell del modal, estado compartido, guardado y pestañas | ConfigModal |
 | `ConfigSecurityTab.tsx` | 165 | Pestaña Seguridad & PIN: control de acceso, inactividad y restricciones por rol | ConfigSecurityTab, ConfigSecurityTabProps |
 | `CustomerDirectoryModal.tsx` | 507 | Directorio de clientes: búsqueda, historial de compras y alta de clientes | CustomerDirectoryModal |
+| `EntregasPendientesModal.tsx` | 222 | — | EntregasPendientesModal, EntregasPendientesModalProps |
 | `ExportModal.tsx` | 125 | Exportador de ventas a CSV por rango y canal | ExportModal |
-| `Header.tsx` | 296 | Barra superior: marca, KPIs rápidos, accesos a modales, tema y bloqueo de sesión | Header |
+| `Header.tsx` | 320 | Barra superior: marca, KPIs rápidos, accesos a modales, tema y bloqueo de sesión | Header |
 | `ImportModal.tsx` | 583 | Importador CSV / pegado desde Google Sheets con mapeo de columnas | ImportModal |
 | `KpiSummary.tsx` | 327 | Banner de KPIs mensuales, filtro por mes/canal y configuración de tarjetas visibles | KpiSummary |
 | `ProductSearchPicker.tsx` | 238 | Buscador autocompletable de productos del catálogo | ProductSearchPicker, ProductSearchPickerProps |
-| `RemitoModal.tsx` | 534 | Remito de entrega/despacho: datos de empresa, transporte, PDF e impresión | RemitoModal |
-| `SaleFormModal.tsx` | 687 | Alta/edición de ventas: cliente, ítems con descuento, facturación, envío y borrador autoguardado | SaleFormModal |
+| `RemitoModal.tsx` | 609 | Remito de entrega/despacho: datos de empresa, transporte, PDF e impresión | RemitoModal |
+| `RemitoParcialModal.tsx` | 151 | — | RemitoParcialModal, RemitoParcialModalProps |
+| `SaleFormModal.tsx` | 699 | Alta/edición de ventas: cliente, ítems con descuento, facturación, envío y borrador autoguardado | SaleFormModal |
 | `SaleLocationMap.tsx` | 316 | Mapa Leaflet/OSM con geocodificación Nominatim y pin arrastrable | SaleLocationMap |
 | `SendBudgetModal.tsx` | 373 | Envío omnicanal de presupuestos por WhatsApp (wa.me) y correo (mailto) | SendBudgetModal |
 | `SpreadsheetGrid.tsx` | 585 | Planilla interactiva de ventas: edición inline, filtros, paginación y tracking Andreani | SpreadsheetGrid |
@@ -146,7 +148,7 @@
 | `useCatalogState.ts` | 39 | — | useCatalogState, UseCatalogStateReturn |
 | `usePermissions.ts` | 73 | — | usePermissions, UsePermissionsReturn |
 | `useSalePaymentActions.ts` | 33 | — | useSalePaymentActions |
-| `useSalesState.ts` | 241 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
+| `useSalesState.ts` | 257 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
 | `useSecurityRole.ts` | 118 | — | useSecurityRole, UseSecurityRoleReturn |
 | `useWooCommerceSync.ts` | 346 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
 
@@ -180,6 +182,7 @@
 | `pdfCobros.ts` | 137 | — | exportarCobrosPendientesPDF |
 | `pdfCuentaCorriente.ts` | 149 | — | exportarCuentaCorrientePDF |
 | `pdfReciboPago.ts` | 60 | — | exportarReciboPagoPDF |
+| `remitosParciales.ts` | 214 | — | formatNumeroRemito, remitosVigentes, remitidoPorProducto, pendientePorProducto, resumenPorProducto, totalesEntrega, validarRemito, siguienteNumero, emitirRemito, anularRemito, ventasConEntregaPendiente, validarEdicionVenta, puedeEliminar, ItemRemito, ResumenProducto, ResultadoValidacion, TotalesEntrega |
 | `salePayments.ts` | 113 | — | ESTADO_PAGO_LABEL, round2, esVentaHistorica, getPagos, getTotalCobrado, getSaldo, getEstadoPago, validarPago, generatePaymentId, crearPago, agregarPago, quitarPago, PaymentValidationResult, NuevoPagoInput |
 | `security.ts` | 107 | Hash de PIN (SHA-256), verificación retrocompatible y escalada de bloqueo | PIN_SALT, PASSWORD_SALT, isHashedPin, authLockWaitMs, hashPin, verifyPin, hashPassword, verifyPassword |
 | `securityAccess.ts` | 37 | — | canManageSecurity, hayAdminConCredencialesSeguras, AdminCredencialInput |

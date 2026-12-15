@@ -31,6 +31,12 @@ const EncargosModal = React.lazy(() =>
 const CobrosPendientesModal = React.lazy(() =>
   import('./components/CobrosPendientesModal').then((m) => ({ default: m.CobrosPendientesModal }))
 );
+const EntregasPendientesModal = React.lazy(() =>
+  import('./components/EntregasPendientesModal').then((m) => ({ default: m.EntregasPendientesModal }))
+);
+const RemitoParcialModal = React.lazy(() =>
+  import('./components/RemitoParcialModal').then((m) => ({ default: m.RemitoParcialModal }))
+);
 const SalePaymentsModal = React.lazy(() =>
   import('./components/payments/SalePaymentsModal').then((m) => ({ default: m.SalePaymentsModal }))
 );
@@ -47,7 +53,7 @@ const ModalFallback: React.FC = () => (
   </div>
 );
 
-import { Sale, Customer, AppConfig, Budget } from './types';
+import { Sale, Customer, AppConfig, Budget, SaleRemito } from './types';
 import {
   INITIAL_CONFIG,
   INITIAL_BUDGETS,
@@ -66,6 +72,15 @@ import { useWooCommerceSync } from './hooks/useWooCommerceSync';
 import { useSalesState } from './hooks/useSalesState';
 import { useSalePaymentActions } from './hooks/useSalePaymentActions';
 import { getVentasPendientes } from './utils/cobrosPendientes';
+import { usePermissions } from './hooks/usePermissions';
+import { getActiveSessionUser } from './services/userService';
+import {
+  anularRemito,
+  emitirRemito,
+  siguienteNumero,
+  validarRemito,
+  ventasConEntregaPendiente,
+} from './utils/remitosParciales';
 import { formatWooScheduleTime } from './utils/wooScheduleDisplay';
 
 export default function App() {
@@ -207,6 +222,14 @@ export default function App() {
   const [isSaleModalOpen, setIsSaleModalOpen] = useState(false);
   const [isRemitoOpen, setIsRemitoOpen] = useState(false);
   const [remitoSale, setRemitoSale] = useState<Sale | null>(null);
+  const [remitoParcial, setRemitoParcial] = useState<SaleRemito | null>(null);
+  // FEAT-REMITOS-001: entregas pendientes y emisión de remitos parciales.
+  const [isEntregasOpen, setIsEntregasOpen] = useState(false);
+  const [remitoParcialSaleId, setRemitoParcialSaleId] = useState<string | null>(null);
+  const remitoParcialSale = sales.find((s) => s.id === remitoParcialSaleId) ?? null;
+  const { canWrite } = usePermissions(currentRole);
+  const puedeEscribirVentas = canWrite('ventas');
+  const entregasPendientesCount = ventasConEntregaPendiente(sales).length;
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const [isCustomersOpen, setIsCustomersOpen] = useState(false);
@@ -318,6 +341,39 @@ export default function App() {
     initBackupChecks();
   }, []);
 
+  const handleEmitirRemito = (sale: Sale, items: { productoId: string; cantidad: number }[], nota: string) => {
+    if (!puedeEscribirVentas) return 'No tenés permiso para emitir remitos.';
+    const validacion = validarRemito(sale, items);
+    if (!validacion.ok) return validacion.error;
+    const usuario = getActiveSessionUser()?.username ?? 'sistema';
+    const numero = siguienteNumero(sales, config.ultimoNumeroRemito);
+    const nueva = emitirRemito(sale, items, nota, usuario, new Date(), numero);
+    setSales((prev) => prev.map((s) => (s.id === sale.id ? nueva : s)));
+    setConfig((current) => ({ ...current, ultimoNumeroRemito: Math.max(current.ultimoNumeroRemito ?? 0, numero) }));
+    const remito = nueva.remitos![nueva.remitos!.length - 1];
+    addSystemLog('INFO', 'Remitos', `Remito ${remito.numero} emitido en venta #${sale.id} por ${usuario}`);
+    setRemitoParcialSaleId(null);
+    setRemitoParcial(remito);
+    setRemitoSale(nueva);
+    setIsRemitoOpen(true);
+    return undefined;
+  };
+
+  const handleAnularRemito = (sale: Sale, remitoId: string, motivo: string) => {
+    if (!puedeEscribirVentas) {
+      alert('No tenés permiso para anular remitos.');
+      return;
+    }
+    const usuario = getActiveSessionUser()?.username ?? 'sistema';
+    try {
+      const nueva = anularRemito(sale, remitoId, motivo, usuario);
+      setSales((prev) => prev.map((s) => (s.id === sale.id ? nueva : s)));
+      addSystemLog('WARN', 'Remitos', `Remito anulado en venta #${sale.id} por ${usuario}: ${motivo}`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'No se pudo anular el remito.');
+    }
+  };
+
   const handleRestoreState = (restoredState: RestorableAppState) => {
     const restored = persistRestoredBackup(restoredState);
     setSales(restored.sales);
@@ -354,7 +410,8 @@ export default function App() {
   };
 
   const handleSaveConfig = (newConfig: AppConfig) => {
-    setConfig(newConfig);
+    // El contador de remitos no se edita en Configuración: se conserva el vigente.
+    setConfig((current) => ({ ...newConfig, ultimoNumeroRemito: current.ultimoNumeroRemito }));
     addSystemLog('INFO', 'Configuración', 'Actualizada configuración de canales y métodos de pago');
   };
 
@@ -464,6 +521,8 @@ export default function App() {
         encargosPendientesCount={encargosPendientesCount}
         onOpenCobros={() => setIsCobrosOpen(true)}
         cobrosPendientesCount={cobrosPendientesCount}
+        onOpenEntregas={() => setIsEntregasOpen(true)}
+        entregasPendientesCount={entregasPendientesCount}
         onOpenConfig={() => setIsConfigOpen(true)}
         onOpenLogs={() => setIsLogsOpen(true)}
         onLockApp={handleLockApp}
@@ -737,10 +796,53 @@ export default function App() {
             onClose={() => {
               setIsRemitoOpen(false);
               setRemitoSale(null);
+              setRemitoParcial(null);
             }}
             sale={remitoSale}
+            remito={remitoParcial}
+            onNuevoParcial={
+              puedeEscribirVentas
+                ? (s) => {
+                    setIsRemitoOpen(false);
+                    setRemitoParcial(null);
+                    setRemitoSale(null);
+                    setRemitoParcialSaleId(s.id);
+                  }
+                : undefined
+            }
             customers={customers}
             config={config}
+          />
+        </React.Suspense>
+      )}
+
+      {isEntregasOpen && (
+        <React.Suspense fallback={<ModalFallback />}>
+          <EntregasPendientesModal
+            sales={sales}
+            canWrite={puedeEscribirVentas}
+            onClose={() => setIsEntregasOpen(false)}
+            onNuevoRemito={(s) => {
+              setIsEntregasOpen(false);
+              setRemitoParcialSaleId(s.id);
+            }}
+            onImprimirRemito={(s, r) => {
+              setIsEntregasOpen(false);
+              setRemitoSale(s);
+              setRemitoParcial(r);
+              setIsRemitoOpen(true);
+            }}
+            onAnularRemito={handleAnularRemito}
+          />
+        </React.Suspense>
+      )}
+
+      {remitoParcialSale && (
+        <React.Suspense fallback={<ModalFallback />}>
+          <RemitoParcialModal
+            sale={remitoParcialSale}
+            onClose={() => setRemitoParcialSaleId(null)}
+            onConfirm={(items, nota) => handleEmitirRemito(remitoParcialSale, items, nota)}
           />
         </React.Suspense>
       )}

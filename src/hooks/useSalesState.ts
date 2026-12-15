@@ -5,6 +5,7 @@ import { INITIAL_SALES, DEMO_SEED_ENABLED } from '../data/initialData';
 import { getCurrentMonthISO, generateSaleId, normalizePersonName, DEFAULT_PROVINCE } from '../utils/formatters';
 import { addSystemLog } from '../utils/logger';
 import { fetchAndreaniTrackingsBulk } from '../utils/andreaniSyncService';
+import { puedeEliminar, validarEdicionVenta } from '../utils/remitosParciales';
 
 export interface UseSalesStateProps {
   config: AppConfig;
@@ -60,6 +61,14 @@ export function useSalesState({
   }, [sales]);
 
   const handleSaveSale = (saleToSave: Sale) => {
+    // AF-04: no bajar un producto por debajo de lo ya remitido.
+    if (editingSale) {
+      const edicion = validarEdicionVenta(editingSale, saleToSave.productos);
+      if (!edicion.ok) {
+        alert(edicion.error);
+        return;
+      }
+    }
     let updatedSales: Sale[] = [];
     if (editingSale) {
       updatedSales = sales.map((s) => (s.id === saleToSave.id ? saleToSave : s));
@@ -108,6 +117,13 @@ export function useSalesState({
   };
 
   const handleDeleteSale = (saleId: string) => {
+    // AF-04: una venta con remitos vigentes no se elimina.
+    const objetivo = sales.find((s) => s.id === saleId);
+    const eliminable = objetivo ? puedeEliminar(objetivo) : { ok: true };
+    if (!eliminable.ok) {
+      alert(`Venta #${saleId}: ${eliminable.error}`);
+      return;
+    }
     setSales((prev) => prev.filter((s) => s.id !== saleId));
     addSystemLog('WARN', 'Ventas', `Venta eliminada #${saleId}`);
   };
