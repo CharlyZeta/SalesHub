@@ -4,7 +4,7 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 90 archivos · 24.023 líneas.
+**Resumen:** 90 archivos · 24.054 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
@@ -16,7 +16,7 @@
 | `src/components/config/` | 2 | 661 |
 | `src/components/encargos/` | 2 | 1.222 |
 | `src/components/grid/` | 3 | 892 |
-| `src/components/payments/` | 5 | 900 |
+| `src/components/payments/` | 5 | 931 |
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
@@ -116,7 +116,7 @@
 |:--|--:|:--|:--|
 | `CuentaCorrienteModal.tsx` | 208 | — | CuentaCorrienteModal, CuentaCorrienteModalProps |
 | `InvoiceProductsTooltip.tsx` | 129 | — | InvoiceProductsTooltip |
-| `PaymentStatusBadge.tsx` | 43 | — | PaymentStatusBadge |
+| `PaymentStatusBadge.tsx` | 74 | — | PaymentStatusBadge |
 | `ReciboPagoModal.tsx` | 267 | — | ReciboPagoModal, ReciboPagoModalProps |
 | `SalePaymentsModal.tsx` | 253 | — | SalePaymentsModal, NuevoPagoForm, SalePaymentsModalProps |
 

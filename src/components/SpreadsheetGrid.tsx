@@ -431,8 +431,8 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
               )}
 
               {visibleColumns.estadoPago && (
-                <th className="p-2.5 whitespace-nowrap min-w-[150px]">
-                  <span>Estado de pago</span>
+                <th className="p-2.5 whitespace-nowrap min-w-[90px]" title="Estado de pago y saldo pendiente">
+                  <span>Pago / Saldo</span>
                 </th>
               )}
 

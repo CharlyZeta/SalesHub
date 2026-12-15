@@ -321,7 +321,7 @@ export const GridRow: React.FC<GridRowProps> = React.memo(
         {/* Estado de pago (FEAT-PAY-001): píldora discreta, nunca fila pintada */}
         {visibleColumns.estadoPago && (
           <td className="p-2.5 whitespace-nowrap">
-            <PaymentStatusBadge status={getEstadoPago(sale)} saldo={getSaldo(sale)} />
+            <PaymentStatusBadge status={getEstadoPago(sale)} saldo={getSaldo(sale)} compact />
           </td>
         )}
 
