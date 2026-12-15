@@ -108,8 +108,11 @@ export const RemitoParcialModal: React.FC<RemitoParcialModalProps> = ({ sale, on
           </div>
 
           <div>
-            <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">Nota (opcional)</label>
+            <label htmlFor="remito-parcial-nota" className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Nota (opcional)
+            </label>
             <input
+              id="remito-parcial-nota"
               type="text"
               value={nota}
               onChange={(e) => setNota(e.target.value)}

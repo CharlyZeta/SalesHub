@@ -4,13 +4,13 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 90 archivos · 24.054 líneas.
+**Resumen:** 90 archivos · 24.057 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
 | `scripts/` | 7 | 763 |
 | `src/` | 3 | 1.336 |
-| `src/components/` | 24 | 10.141 |
+| `src/components/` | 24 | 10.144 |
 | `src/components/budget/` | 3 | 976 |
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 2 | 661 |
@@ -65,7 +65,7 @@
 | `KpiSummary.tsx` | 327 | Banner de KPIs mensuales, filtro por mes/canal y configuración de tarjetas visibles | KpiSummary |
 | `ProductSearchPicker.tsx` | 238 | Buscador autocompletable de productos del catálogo | ProductSearchPicker, ProductSearchPickerProps |
 | `RemitoModal.tsx` | 609 | Remito de entrega/despacho: datos de empresa, transporte, PDF e impresión | RemitoModal |
-| `RemitoParcialModal.tsx` | 151 | — | RemitoParcialModal, RemitoParcialModalProps |
+| `RemitoParcialModal.tsx` | 154 | — | RemitoParcialModal, RemitoParcialModalProps |
 | `SaleFormModal.tsx` | 699 | Alta/edición de ventas: cliente, ítems con descuento, facturación, envío y borrador autoguardado | SaleFormModal |
 | `SaleLocationMap.tsx` | 316 | Mapa Leaflet/OSM con geocodificación Nominatim y pin arrastrable | SaleLocationMap |
 | `SendBudgetModal.tsx` | 373 | Envío omnicanal de presupuestos por WhatsApp (wa.me) y correo (mailto) | SendBudgetModal |
