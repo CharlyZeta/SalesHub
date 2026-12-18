@@ -10,7 +10,7 @@ proyecto, con su estado, causa, solución aplicada y forma de verificarla.
 >   **Causa** (técnica, con archivo y línea) y **Solución + verificación**.
 > - Los comandos de verificación son los mismos que usa el CI.
 
-**Última actualización:** 2026-10-09 · **Versión del proyecto:** 0.0.31
+**Última actualización:** 2026-12-18 · **Versión del proyecto:** 0.0.34
 
 ---
 
@@ -40,7 +40,7 @@ proyecto, con su estado, causa, solución aplicada y forma de verificarla.
 | **W6** | Faltan indicadores (próxima corrida / último error)                       |   Baja    |  🟡 Parcial  |
 
 **Estado global de calidad:** `npm run lint` → 0 errores / **0 warnings** ·
-tests **17 archivos / 154 tests** · build de producción OK · CI en verde.
+Prettier OK · **0 ciclos circulares** · tests **32 archivos / 366 tests** · build de producción OK.
 
 ---
 

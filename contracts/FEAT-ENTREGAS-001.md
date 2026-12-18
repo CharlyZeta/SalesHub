@@ -1,6 +1,6 @@
 # CONTRACT: Sincronización de ventas y acceso por sesión en el servidor
 # ID: FEAT-ENTREGAS-001
-# Status: APPROVED
+# Status: RESOLVED
 # Mode: LOOP
 # Gate-Mode: STRICT
 # Approved-By: Gerardo

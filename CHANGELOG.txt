@@ -6,10 +6,37 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-- **FEAT-ENTREGAS-001:** servidor para entregas: usuarios propios (`scripts/crear-usuario.mjs`), login con sesión y roles, sincronización y restauración de ventas, consulta y registro de reparto, y copia de `data/` en cada backup. Todavía sin pantallas. No exponer el servidor fuera del equipo hasta FEAT-ENTREGAS-004.
-- **FIX-BACKUP-001:** incluir Encargos (reservas de mercadería) en las copias; validar la restauración y no registrar un éxito si ningún destino confirma el guardado.
-- **FIX-WOO-HORA-001:** mostrar el próximo intento de sincronización de WooCommerce según la programación efectiva y en hora de Buenos Aires.
-- **FEAT-COBROS-ITEMS-001:** consultar los productos y cantidades de una factura desde Cobros pendientes con el puntero o el teclado.
+_(Próximos cambios: `FEAT-ENTREGAS-004`, `FEAT-ENTREGAS-002`, `FEAT-ENTREGAS-003`.)_
+
+## [0.0.34] - 2026-12-18
+
+### feat
+- **FEAT-ENTREGAS-001:** servidor para entregas: usuarios propios (`scripts/crear-usuario.mjs`), login con sesión y roles (`ADMIN`, `OPERADOR`, `REPARTO`), sincronización y restauración de ventas (`server-ventas.js`), consulta y registro de reparto, y copia de `data/` en cada backup. Todavía sin pantallas. No exponer el servidor fuera del equipo hasta `FEAT-ENTREGAS-004`.
+- **FEAT-REMITOS-001:** remitos parciales con cantidades por producto, resumen de pedido/remitido/pendiente y aviso de entregas pendientes en cabecera (`RemitoParcialModal`, `EntregasPendientesModal`, `remitosParciales.ts`).
+- **Grilla de ventas:** estado de pago compacto con reloj de arena y saldo visible en fila (`PaymentStatusBadge`).
+
+### fix
+- **FIX-GEO-004:** parseo de coordenadas pegadas sin red, clasificación de errores de Google Geocoding sin consumir cuota y simplificación de expresiones de coordenadas.
+- **Accesibilidad:** asociación explícita de la etiqueta `Nota` con su campo en `RemitoParcialModal`.
+
+### chore & style
+- **Prettier y SDD-GL:** aplicación de formato Prettier y exclusión de artefactos SDD-GL en `.prettierignore`.
+- **Orden de rama y contratos:** integración de `feat/entregas-servidor` en `master`, regularización de contratos SDD-GL (`RESOLVED`) y actualización de documentación.
+
+## [0.0.33] - 2026-11-18
+
+### feat
+- **FEAT-AUTH-002 & FEAT-RBAC-001:** sistema de cuentas de usuario con autenticación híbrida (contraseña + PIN rápido), matriz de permisos por herramienta y endurecimiento de pestañas de seguridad en `ConfigModal`.
+- **FEAT-PAY-001 / 002 / 003 / 004:** libro de pagos parciales con saldo derivado, listado de cobros pendientes cross-mes con PDF, cuenta corriente por cliente con extracto PDF y recibo de pago numerado (`REC-<venta>-<pago>`).
+- **FEAT-COBROS-ITEMS-001:** detalle rápido de productos y cantidades por factura en Cobros pendientes con puntero o teclado.
+
+### fix
+- **FIX-AUTH-003:** acceso efectivo al panel de usuarios y cambio de PIN real desde `ConfigModal`.
+- **FIX-ROBUST-001:** red de contención (`ErrorBoundary` en app y manejo de errores en servidor con log).
+- **FIX-BACKUP-001:** inclusión de Encargos (reservas) en las copias, validación previa al restaurar y sin falso éxito si fallan los destinos.
+- **FIX-WOO-HORA-001:** cálculo unificado del próximo intento de WooCommerce y visualización en hora de Buenos Aires.
+- **FIX-UI-001 / 002 / 003:** modal de Configuración más ancho sin scroll horizontal, recibo emitido solo desde el libro de pagos y cobro sin modales apilados respetando medios de pago configurados.
+- **FIX-CI-001 / 002 / 003 & FIX-DOC-001:** CI manual y en PRs, hook local `pre-push`, protección de `Completion Map` frente a Prettier y aislamiento de documentación generada.
 
 ## [0.0.32] - 2026-10-15
 

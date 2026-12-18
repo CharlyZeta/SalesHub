@@ -2,7 +2,7 @@
 
 # ID: FEAT-RBAC-001
 
-# Status: APPROVED
+# Status: RESOLVED
 
 # Mode: LOOP
 

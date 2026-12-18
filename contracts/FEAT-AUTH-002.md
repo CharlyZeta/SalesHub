@@ -2,7 +2,7 @@
 
 # ID: FEAT-AUTH-002
 
-# Status: APPROVED
+# Status: RESOLVED
 
 # Mode: LOOP
 

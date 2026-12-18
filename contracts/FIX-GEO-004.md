@@ -83,10 +83,10 @@
 # generated: 2026-11-26T12:40:00-03:00
 
 # AC-001|functional|regeocodificación al editar domicilio|tester|❌
-# AC-002|functional|parser de coordenadas pegadas sin red|tester|❌
-# AC-003|functional|coordenadas fuera de rango sin fetch|tester|❌
-# AC-004|functional|REQUEST_DENIED sin consumo de cuota|tester|❌
-# AC-005|functional|OK incrementa cuota exactamente uno|tester|❌
+# AC-002|functional|parser de coordenadas pegadas sin red|tester|✅
+# AC-003|functional|coordenadas fuera de rango sin fetch|tester|✅
+# AC-004|functional|REQUEST_DENIED sin consumo de cuota|tester|✅
+# AC-005|functional|OK incrementa cuota exactamente uno|tester|✅
 # AC-006|functional|autobúsqueda en venta nueva|tester|❌
-# static|static|npm run lint|verifier|❌
-# static|static|npm test|verifier|❌
+# static|static|npm run lint|verifier|✅
+# static|static|npm test|verifier|✅

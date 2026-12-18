@@ -2,7 +2,7 @@
 
 # ID: FIX-CI-002
 
-# Status: APPROVED
+# Status: RESOLVED
 
 # Mode: LOOP
 

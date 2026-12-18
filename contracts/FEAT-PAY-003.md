@@ -2,7 +2,7 @@
 
 # ID: FEAT-PAY-003
 
-# Status: APPROVED
+# Status: RESOLVED
 
 # Mode: LOOP
 

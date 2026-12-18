@@ -6,9 +6,11 @@
 
 # Local: D:\ProyectosDual\Ventas\Registro-de-ventas (rama master)
 
-# Status: DRAFT
+# Status: RESOLVED
 
-# Mode: GATE
+# Mode: LOOP
+
+# Nota de cierre: Commits de seguridad (`1f27acc`, `9dabc46`) ya publicados en `master` y `origin/master`.
 
 # Gate-Mode: EXPRESS
 

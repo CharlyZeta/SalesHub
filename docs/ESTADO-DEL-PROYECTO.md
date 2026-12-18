@@ -4,12 +4,9 @@ Documento de **handoff**: qué se hizo, cómo quedó el repositorio y qué sigue
 Pensado para retomar el trabajo en cualquier momento (o para que otra persona entienda
 el punto exacto en el que está el desarrollo).
 
-**Última actualización:** 2026-12-14
-**En curso (sin commitear):** FEAT-ENTREGAS-001 (servidor) completo, 24/24, 346 tests. Siguen
-FEAT-ENTREGAS-002 (vistas), 003 (conexión de la app; falta definir restaurar copias sin `uid`)
-y 004 (sesión en backup/WooCommerce/Andreani; falta definir Andreani sin sesión), los tres en
-DRAFT/GATE. No exponer el servidor antes de 004.
-**Versión del proyecto:** 0.0.33
+**Última actualización:** 2026-12-18
+**En curso:** `feat/entregas-servidor` integrada en `master` (`FEAT-ENTREGAS-001` y `FEAT-REMITOS-001` cerrados, 366 tests en verde). Siguen `FEAT-ENTREGAS-004` (sesión en backup/WooCommerce/Andreani; falta definir Andreani sin sesión), `FEAT-ENTREGAS-002` (vistas `/vista-entregas` y `/reparto`) y `FEAT-ENTREGAS-003` (conexión de la app; falta definir restaurar copias sin `uid`), los tres en `DRAFT/GATE`. No exponer el servidor antes de completar `FEAT-ENTREGAS-004`.
+**Versión del proyecto:** 0.0.34
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
 
@@ -22,17 +19,18 @@ omnicanalidad y seguimiento de envíos) que complementa al ERP de la firma. En e
 el proyecto pasó de un estado funcional pero con deuda acumulada a un estado **ordenado,
 documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 
-| Área                       | Estado                                                                    |
-| :------------------------- | :------------------------------------------------------------------------ |
-| Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings**                 |
-| Tests                      | **20 archivos / 179 tests** (Vitest)                                      |
-| Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)          |
-| Dependencias               | **0 ciclos circulares** (Madge, 76 módulos analizados)                    |
-| Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                    |
-| CI                         | GitHub Actions **en verde** en cada push (typecheck + lint, tests, build) |
-| Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)             |
-| Encargos y Demanda         | **Módulo entregado (`FEAT-ENCARGOS-001`)**: Tablero + Lista de Compras    |
-| Repositorio                | Sincronizado: local = remoto, árbol limpio                                |
+| Área                       | Estado                                                                         |
+| :------------------------- | :----------------------------------------------------------------------------- |
+| Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
+| Tests                      | **32 archivos / 366 tests** (Vitest)                                           |
+| Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)               |
+| Dependencias               | **0 ciclos circulares** (Madge, 122 archivos analizados)                       |
+| Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
+| CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
+| Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)                  |
+| Encargos y Demanda         | **Módulo entregado (`FEAT-ENCARGOS-001`)**: Tablero + Lista de Compras         |
+| Remitos y Entregas         | **`FEAT-REMITOS-001` y servidor `FEAT-ENTREGAS-001` entregados en `master`**   |
+| Repositorio                | Rama `master` al día con `feat/entregas-servidor`                              |
 
 ---
 
@@ -180,11 +178,20 @@ encuentre los tests.
 
 ---
 
+### 2.13 Servidor de entregas, remitos parciales y puesta al día (2026-12-18)
+
+- **FEAT-ENTREGAS-001 (`RESOLVED`, 24/24):** capa de servidor `server-ventas.js` + `scripts/crear-usuario.mjs` con usuarios propios, login por cookie `sh_session`, roles (`ADMIN`/`OPERADOR`/`REPARTO`), sync/restauración de ventas por `uid`, endpoints de reparto y copia de `data/` en backups.
+- **FEAT-REMITOS-001 (`RESOLVED`, 19/19):** remitos parciales (`RemitoParcialModal`, `EntregasPendientesModal`, `remitosParciales.ts`) con control de cantidades pedidas/remitidas/pendientes y aviso en cabecera.
+- **Mejoras de UI, geo y accesibilidad:** estado de pago compacto con saldo en la grilla (`PaymentStatusBadge`), `FIX-GEO-004` (coordenadas pegadas sin red y clasificación de respuestas sin consumir cuota), refactor SonarQube de coordenadas y fix a11y en `RemitoParcialModal`.
+- **Ordenamiento de ramas y contratos:** integración fast-forward de `feat/entregas-servidor` en `master`, cierre a `RESOLVED` de los contratos ya completados y archivo/cierre de los obsoletos (`01-FIX-0001`, `FIX-SEC-001`).
+
+---
+
 ## 3. Estado técnico actual
 
 - **Stack:** React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS 4.1 · Recharts · Leaflet ·
   Lucide · Motion. Tooling: Vitest 4.1 · ESLint 10 · Prettier 3.9.
-- **Tamaño:** 28 componentes y 10 módulos de utilidades/hooks (~12.800 líneas organizadas y desacopladas).
+- **Tamaño:** 90 archivos / ~24.057 líneas organizadas y desacopladas (detalle en `docs/MAPA-DEL-CODIGO.md`).
 - **Persistencia:** `localStorage` (estado de la app vía `storageRepository`) + IndexedDB y disco (backups).
   Definido para **una sola PC en el local** (no requiere backend de datos).
 - **Datos demo:** desactivados por defecto (`VITE_SEED_DEMO`); una instalación nueva arranca
@@ -198,17 +205,21 @@ encuentre los tests.
 
 Detalle completo, con causa y plan, en `docs/FIXES.md`.
 
-| Prioridad | ID              | Pendiente                                                                                                     |
-| :-------: | :-------------- | :------------------------------------------------------------------------------------------------------------ |
-|   Media   | **B8**          | Endurecimiento: no precargar claves en el modal + revisar defaults de seguridad                               |
-|   Media   | **B3 (resto)**  | Tests de componentes UI (requiere `@testing-library/react` + jsdom) y completar cobertura de `wooCommerceApi` |
-|   Baja    | **B1**          | Aplicar Prettier al código y verificar format en CI (diff grande, commit exclusivo)                           |
-|   Baja    | **B2**          | Migrar los 53 `any` explícitos (regla hoy desactivada en el baseline)                                         |
-|   Baja    | **B7**          | Reemplazar 24 `console.*` por el logger propio o silenciarlos por entorno                                     |
-|   Baja    | **B9**          | Quitar residuos del entorno original (`metadata.json`, `.agents/`, `.superpowers/`, `graphify-out/`)          |
-|   Baja    | **W6**          | Mostrar la "próxima corrida" también cuando todo funciona (hoy se informa en el log)                          |
-|   Baja    | —               | Actualizar el skill de Graphify (0.9.25 → 0.9.39) con `graphify install`                                      |
-|  Aparte   | **Carril 1 UI** | Esc/foco accesible en modales + toasts en lugar de `alert()` (pausado a pedido del usuario)                   |
+| Prioridad | ID                     | Pendiente                                                                                                     |
+| :-------: | :--------------------- | :------------------------------------------------------------------------------------------------------------ |
+|   Alta    | **FEAT-ENTREGAS-004**  | Sesión obligatoria en `/api/backup*`, `/api/woo*` y `/api/tracking/andreani/*` (bloquea exponer el servidor)  |
+|   Alta    | **FEAT-ENTREGAS-002**  | Vistas separadas `/vista-entregas` (solo lectura) y `/reparto` (DRAFT/GATE)                                   |
+|   Alta    | **FEAT-ENTREGAS-003**  | Conexión de la app principal con el servidor y lápidas de borrado (DRAFT/GATE)                                |
+|   Media   | **Verificaciones SDD** | Cerrar los tildes `humano` / UI pendientes en 9 contratos `APPROVED/LOOP` ya entregados (`sdd status`)        |
+|   Media   | **B8**                 | Endurecimiento: no precargar claves en el modal + revisar defaults de seguridad                               |
+|   Media   | **B3 (resto)**         | Tests de componentes UI (requiere `@testing-library/react` + jsdom) y completar cobertura de `wooCommerceApi` |
+|   Baja    | **Tooling local**      | Reponer CLI `graphify` en `PATH` para reconstruir `graph.json` y revisar `scripts/check-sdd-version.mjs`      |
+|   Baja    | **B2**                 | Migrar los 53 `any` explícitos (regla hoy desactivada en el baseline)                                         |
+|   Baja    | **B7**                 | Reemplazar 24 `console.*` por el logger propio o silenciarlos por entorno                                     |
+|   Baja    | **B9**                 | Quitar residuos del entorno original (`metadata.json`, `.agents/`, `.superpowers/`, `graphify-out/`)          |
+|   Baja    | **W6**                 | Mostrar la "próxima corrida" también cuando todo funciona (hoy se informa en el log)                          |
+|  Pausado  | **FEAT-SONAR-001**     | Análisis SonarQube local con Docker bajo demanda (DRAFT/GATE)                                                 |
+|  Aparte   | **Carril 1 UI**        | Esc/foco accesible en modales + toasts en lugar de `alert()` (pausado a pedido del usuario)                   |
 
 > **Cerrado y probado:** W1 y W4 (validados en uso real), **W2 / Fix E** (sincronización
 > programada en el servidor, con prueba real del temporizador), **W5 / Fix D** (merge sin
@@ -226,7 +237,7 @@ npm run dev:stable    # desarrollo sin HMR ni watcher (menos recargas)
 npm run stable        # build + servidor de producción (cero recargas automáticas)
 npm start             # servir el build ya compilado
 npm run lint          # tsc --noEmit + ESLint
-npm test              # 9 suites / 90 tests
+npm test              # 32 suites / 366 tests
 npm run test:coverage # cobertura (utils + capa de API)
 npm run build         # bundle de producción
 ```
@@ -285,13 +296,13 @@ y no volcar archivos ni JSON enteros en el chat.
 1. `git pull` y `npm install` (los hooks se reinstalan solos con el script `prepare`).
 2. `npm run graph:doctor` → estado del grafo, hooks y artefactos (sin costo de tokens).
 3. `npm run lint && npm test` para confirmar que el punto de partida está sano.
-4. Elegir el pendiente por ID desde `docs/FIXES.md` (recomendado empezar por **W2/Fix E** o
-   **W5/Fix D**) y actualizar el tablero al cerrarlo.
+4. Elegir el próximo contrato con `sdd status` (prioridad: `FEAT-ENTREGAS-004` → `002` → `003`)
+   o un pendiente de `docs/FIXES.md`.
 5. Al terminar: `npm run map` (o lo hace el hook), actualizar este documento,
    `CHANGELOG.txt`, commitear, pushear y verificar el CI. Cerrar con **`/compact`**.
 
 ### Prompt sugerido para la próxima sesión
 
 > “Retomamos SalesHub. Leé `AGENTS.md`, `docs/ESTADO-DEL-PROYECTO.md` y
-> `docs/MAPA-DEL-CODIGO.md`, confirmá con `npm run graph:doctor` que está todo en orden y
-> seguimos con **[W2/Fix E] | [W5/Fix D] | [otro]**.”
+> `docs/MAPA-DEL-CODIGO.md`, verificá `sdd status` y seguimos con
+> **`FEAT-ENTREGAS-004` | `FEAT-ENTREGAS-002` | `FEAT-ENTREGAS-003`**.”

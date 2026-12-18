@@ -1,6 +1,6 @@
 # CONTRACT: Hora fiel de la sincronización programada de WooCommerce
 # ID: FIX-WOO-HORA-001
-# Status: APPROVED
+# Status: RESOLVED
 # Mode: LOOP
 # Gate-Mode: EXPRESS
 # Approved-By: usuario («adelante», 2026-11-18)
@@ -45,4 +45,4 @@ Programador de WooCommerce, API de estado, modo navegador y vistas de estado de 
 # AC-001|functional|reloj controlado e intervalo efectivo|tester|✅
 # AC-002|functional|estado y ejecución con backoff|tester|✅
 # AC-003|functional|formato de zona con cambio de fecha|tester|✅
-# AC-004|functional|estado inicial y deshabilitado|tester|⏳
+# AC-004|functional|estado inicial y deshabilitado|tester|✅

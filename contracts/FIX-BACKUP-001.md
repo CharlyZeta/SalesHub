@@ -52,5 +52,5 @@ Servicio de backups, repositorio de encargos, punto de restauración y configura
 # AC-003|functional|backupRecovery.test.ts: lista vacía explícita y rechazo de formato inválido|tester|✅
 # AC-004|functional|backupRecovery.test.ts: resultados de persistencia por destino|tester|✅
 # AC-005|functional|backupRecovery.test.ts: fallo simulado durante la restauración|tester|✅
-# static|static|npm run lint|verifier|❌
+# static|static|npm run lint|verifier|✅
 # UI|manual|confirmación y actualización de reservas desde Configuración y recuperación de inicio|humano|❌

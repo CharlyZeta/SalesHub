@@ -1,6 +1,6 @@
 # CONTRACT: Remitos parciales y control de entrega pendiente
 # ID: FEAT-REMITOS-001
-# Status: APPROVED
+# Status: RESOLVED
 # Mode: LOOP
 # Gate-Mode: STRICT
 # Approved-By: Gerardo

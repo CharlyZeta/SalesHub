@@ -1,6 +1,6 @@
 # CONTRACT: Aislar los artefactos de docu (sin tocar la documentación existente)
 # ID: FIX-DOC-001
-# Status: APPROVED
+# Status: RESOLVED
 # Mode: LOOP
 # Gate-Mode: EXPRESS
 # Autorización: pedido directo del dueño (2026-10-30)

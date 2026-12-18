@@ -1,6 +1,6 @@
 # CONTRACT: Prettier rompía los Completion Map de los contratos
 # ID: FIX-CI-003
-# Status: APPROVED
+# Status: RESOLVED
 # Mode: LOOP
 # Gate-Mode: EXPRESS
 # Autorización: corrección de un daño detectado durante FIX-CI-002 (2026-10-30)

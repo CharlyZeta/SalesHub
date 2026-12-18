@@ -2,9 +2,11 @@
 
 # ID: FIX-0001
 
-# Status: DRAFT
+# Status: RESOLVED
 
-# Mode: GATE
+# Mode: LOOP
+
+# Nota de cierre: Supersedido por FIX-CI-001..003 y aplicación de Prettier (`2d982d9`, `1b8558f`). CI y formato en verde.
 
 # Gate-Mode: EXPRESS
 
