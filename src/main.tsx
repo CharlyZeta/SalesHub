@@ -1,9 +1,13 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { resolveEntryRoute } from './components/entregas/entregasHelpers';
 import { addSystemLog } from './utils/logger';
+
+const App = lazy(() => import('./App.tsx'));
+const VistaEntregasView = lazy(() => import('./components/entregas/VistaEntregasView'));
+const RepartoView = lazy(() => import('./components/entregas/RepartoView'));
 
 // Escuchas globales (FIX-ROBUST-001): hay errores que no pasan por el render —
 // un handler de evento, un efecto, una promesa sin catch — y sin esto se pierden.
@@ -32,10 +36,20 @@ window.addEventListener('unhandledrejection', (evento) => {
   console.error('[ui] unhandledrejection:', razon);
 });
 
+const entryRoute = resolveEntryRoute(window.location.pathname);
+
+const entryFallback = (
+  <div className="min-h-screen w-full bg-slate-50 flex items-center justify-center p-4 text-sm text-slate-600">
+    Cargando...
+  </div>
+);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <Suspense fallback={entryFallback}>
+        {entryRoute === 'vista-entregas' ? <VistaEntregasView /> : entryRoute === 'reparto' ? <RepartoView /> : <App />}
+      </Suspense>
     </ErrorBoundary>
   </StrictMode>
 );

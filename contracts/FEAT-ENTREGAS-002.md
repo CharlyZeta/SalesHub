@@ -1,11 +1,11 @@
 # CONTRACT: Vista de administración y de reparto de entregas
 # ID: FEAT-ENTREGAS-002
-# Status: DRAFT
-# Mode: GATE
+# Status: RESOLVED
+# Mode: LOOP
 # Gate-Mode: STRICT
-# Approved-By: Gerardo
-# Approved-At: 2026-12-03T14:39:22.583Z
-# Approved-Hash: 69557128480b
+# Approved-By: Gerardo Maidana <gerardomaidana@outlook.com>
+# Approved-At: 2026-12-18T22:23:48.900Z
+# Approved-Hash: a2223240c716
 # Approved-Hash-Format: 2
 
 ## Depends On
@@ -94,4 +94,28 @@ Dos interfaces aparte del app principal: una de administración, solo lectura, y
 - [x] BR-003 (datos de reparto). Resuelta por el humano en el chat (2026-12-04): ve datos del cliente (incluido DNI/CUIT), productos y cantidades, envío, notas, método de pago y número y tipo de factura; no ve precios, descuento, total, pagos ni saldo. Reemplaza toda exclusión de datos fiscales.
 
 ## Completion Map
-# (generado por el Loop al transicionar a Mode: LOOP)
+# [item-id]|[layer]|[test-id]|[agente]|[status]
+# Main Flow | functional | functional-tests:FEAT-ENTREGAS-002-main | tester | ✅
+# Main Flow | static | static-analysis:FEAT-ENTREGAS-002-main | verifier | ✅
+# Main Flow | security | security-scan:FEAT-ENTREGAS-002-main | verifier | ✅
+# Main Flow | arch | arch-guard:FEAT-ENTREGAS-002-main | verifier | ✅
+# AF-01 | functional | unit-test:FEAT-ENTREGAS-002-af01 | tester | ✅
+# AF-02 | functional | unit-test:FEAT-ENTREGAS-002-af02 | tester | ✅
+# AF-03 | functional | unit-test:FEAT-ENTREGAS-002-af03 | tester | ✅
+# AF-04 | functional | unit-test:FEAT-ENTREGAS-002-af04 | tester | ✅
+# AF-05 | functional | unit-test:FEAT-ENTREGAS-002-af05 | tester | ✅
+# BR-001 | functional | unit-test:FEAT-ENTREGAS-002-br001 | tester | ✅
+# BR-002 | functional | unit-test:FEAT-ENTREGAS-002-br002 | tester | ✅
+# BR-003 | functional | unit-test:FEAT-ENTREGAS-002-br003 | tester | ✅
+# BR-004 | functional | unit-test:FEAT-ENTREGAS-002-br004 | tester | ✅
+# BR-005 | functional | unit-test:FEAT-ENTREGAS-002-br005 | tester | ✅
+# BR-006 | functional | unit-test:FEAT-ENTREGAS-002-br006 | tester | ✅
+# BR-007 | functional | unit-test:FEAT-ENTREGAS-002-br007 | tester | ✅
+# AC-001 | functional | assertion:FEAT-ENTREGAS-002-ac001 | tester | ✅
+# AC-002 | functional | assertion:FEAT-ENTREGAS-002-ac002 | tester | ✅
+# AC-003 | functional | assertion:FEAT-ENTREGAS-002-ac003 | tester | ✅
+# AC-004 | functional | assertion:FEAT-ENTREGAS-002-ac004 | tester | ✅
+# AC-005 | functional | assertion:FEAT-ENTREGAS-002-ac005 | tester | ✅
+# AC-006 | functional | assertion:FEAT-ENTREGAS-002-ac006 | tester | ✅
+# AC-007 | functional | assertion:FEAT-ENTREGAS-002-ac007 | tester | ✅
+# AC-008 | functional | assertion:FEAT-ENTREGAS-002-ac008 | tester | ✅

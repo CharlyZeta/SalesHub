@@ -6,7 +6,18 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Próximos cambios: `FEAT-ENTREGAS-002`, `FEAT-ENTREGAS-003`.)_
+_(Próximo cambio: `FEAT-ENTREGAS-003`.)_
+
+## [0.0.36] - 2026-12-18
+
+### feat
+- **FEAT-ENTREGAS-002:** interfaces separadas `/vista-entregas` (solo lectura para `ADMIN`/`OPERADOR`) y `/reparto` (registro de entregas para `REPARTO`/`ADMIN`) resueltas por `pathname` en `src/main.tsx` con carga diferida (`React.lazy`) sin montar `App`, manteniendo cualquier otra ruta sin cambios.
+- **Vista administración (`/vista-entregas`):** selector mensual y botones anterior/siguiente, acumulado mensual (`montoTotal` igual a `KpiSummary`), estado vacío `"sin ventas en el mes"`, buscador de clientes sobre todo el historial (`?cliente=`) con datos completos y estado/observaciones de entrega, sin ningún control de edición.
+- **Vista reparto (`/reparto`) y cola offline:** lista filtrada por el servidor (`GET /api/reparto/ventas`), proyección defensiva sin precios, descuentos, totales, pagos, saldo ni fecha/hora de entrega, leyenda `"sin dirección cargada"` si falta domicilio, edición de `estadoEntrega` y `observaciones` (obligatorias en `Rechazado/Cancelado`), y cola persistente FIFO por usuario (`repartoQueue.ts`) ante fallos de red/5xx/401 con gestión visible de rechazos `400/403/404` (corregir o descartar).
+- **Diseño adaptable:** tarjetas sin desborde en `< 768 px` (375 px verificado) y tabla en `>= 768 px`, autenticación contra servidor (`EntregasAuthShell`), acceso denegado por rol y botón "Cerrar sesión".
+
+### test
+- **Suite `FEAT-ENTREGAS-002`:** 24 tests dedicados (`src/__tests__/featEntregas002.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-007`, `AC-001..AC-008`) contra servidor real y renderizado de componentes (total: 34 suites / 411 tests).
 
 ## [0.0.35] - 2026-12-18
 
