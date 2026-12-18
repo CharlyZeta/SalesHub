@@ -4,13 +4,13 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 90 archivos · 24.057 líneas.
+**Resumen:** 93 archivos · 24.818 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
 | `scripts/` | 7 | 763 |
-| `src/` | 3 | 1.336 |
-| `src/components/` | 24 | 10.144 |
+| `src/` | 3 | 1.395 |
+| `src/components/` | 25 | 10.424 |
 | `src/components/budget/` | 3 | 976 |
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 2 | 661 |
@@ -20,9 +20,9 @@
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
-| `src/hooks/` | 7 | 927 |
-| `src/services/` | 4 | 973 |
-| `src/utils/` | 23 | 3.877 |
+| `src/hooks/` | 8 | 988 |
+| `src/services/` | 5 | 1.273 |
+| `src/utils/` | 23 | 3.938 |
 
 ## `scripts/`
 
@@ -40,7 +40,7 @@
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
-| `App.tsx` | 925 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
+| `App.tsx` | 984 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
 | `main.tsx` | 42 | Punto de entrada de React (render del árbol en #root) | — |
 | `types.ts` | 369 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, SaleRemito, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
 
@@ -69,9 +69,10 @@
 | `SaleFormModal.tsx` | 699 | Alta/edición de ventas: cliente, ítems con descuento, facturación, envío y borrador autoguardado | SaleFormModal |
 | `SaleLocationMap.tsx` | 316 | Mapa Leaflet/OSM con geocodificación Nominatim y pin arrastrable | SaleLocationMap |
 | `SendBudgetModal.tsx` | 373 | Envío omnicanal de presupuestos por WhatsApp (wa.me) y correo (mailto) | SendBudgetModal |
-| `SpreadsheetGrid.tsx` | 585 | Planilla interactiva de ventas: edición inline, filtros, paginación y tracking Andreani | SpreadsheetGrid |
+| `ServerSessionBanner.tsx` | 232 | — | ServerSessionBanner |
+| `SpreadsheetGrid.tsx` | 596 | Planilla interactiva de ventas: edición inline, filtros, paginación y tracking Andreani | SpreadsheetGrid |
 | `SystemLogsModal.tsx` | 425 | Consola de auditoría: filtros por nivel/categoría/fecha y exportación | SystemLogsModal |
-| `WooCommerceModal.tsx` | 873 | Sincronización WooCommerce: credenciales, catálogo, clientes y programación | WooCommerceModal |
+| `WooCommerceModal.tsx` | 910 | Sincronización WooCommerce: credenciales, catálogo, clientes y programación | WooCommerceModal |
 
 ## `src/components/budget/`
 
@@ -150,7 +151,8 @@
 | `useSalePaymentActions.ts` | 33 | — | useSalePaymentActions |
 | `useSalesState.ts` | 257 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
 | `useSecurityRole.ts` | 118 | — | useSecurityRole, UseSecurityRoleReturn |
-| `useWooCommerceSync.ts` | 346 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
+| `useServerSession.ts` | 38 | — | useServerSession, UseServerSessionReturn |
+| `useWooCommerceSync.ts` | 369 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
 
 ## `src/services/`
 
@@ -158,6 +160,7 @@
 |:--|--:|:--|:--|
 | `encargosService.ts` | 335 | — | ENCARGOS_STORAGE_KEY, ENCARGOS_CHANGED_EVENT, notifyEncargosChanged, getEncargos, saveEncargos, generateEncargoId, addEncargo, updateEncargo, deleteEncargo, getEncargosMetrics, agruparParaCompras, generarMensajeWhatsAppProveedor, generarMensajeWhatsAppCliente, generarUrlWhatsApp, crearProductoDeEncargo, ItemCompraConsolidado, EncargosMetrics |
 | `permissionService.ts` | 98 | — | PERMISSIONS_STORAGE_KEY, getRolePermissions, saveRolePermissions, resolveUserPermission, canViewTool, canModifyTool |
+| `serverSessionPause.ts` | 300 | Coordinador de pausa y reanudación de servicios dependientes del servidor | getServerSessionPauseState, isServerServicesPaused, subscribeServerSessionPause, reportServerApiFailure, markPendingAutoBackup, onServerSessionResume, resetServerSessionPauseForTests, verifyServerSession, reenterServerSession, ServerSessionUser, ServerSessionPauseState, ServerSessionResumeInfo, VerifyServerSessionResult, ReenterServerSessionResult, ServerPauseReason, ServerServiceKey |
 | `storageRepository.ts` | 158 | — | defaultStorageRepository, IStorageRepository, LocalStorageRepository |
 | `userService.ts` | 382 | — | USERS_STORAGE_KEY, USERS_STORAGE_KEY_CORRUPT, ACTIVE_USER_SESSION_KEY, ACTIVE_USER_SESSION_KEY_LEGACY, DEFAULT_ADMIN_CREDENTIALS, getUsers, hasCorruptedUsers, saveUsers, generateUserId, getActiveSessionUser, setActiveSessionUser, ensureDefaultAdminExists, createUser, updateUser, deleteUser, authenticateWithPassword, authenticateWithPin, CreateUserData, UpdateUserData |
 
@@ -166,8 +169,8 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `andreaniStatusMapper.ts` | 206 | Mapeo canónico de estados de Andreani a estados del sistema | ANDREANI_CANONICAL_STATUSES, mapAndreaniTrackingStatus, isTerminalStatus, getAndreaniStatusConfig, AndreaniStatusConfig |
-| `andreaniSyncService.ts` | 114 | Consulta en lote del tracking de Andreani con caché de 60 s | clearAndreaniTrackingCache, fetchAndreaniTrackingsBulk, AndreaniTrackResult |
-| `backupService.ts` | 339 | Backups en IndexedDB y disco (API /api/backup) con rotación | describeBackupDestinations, IDB_RETENTION, saveToIndexedDb, listFromIndexedDb, getFromIndexedDb, deleteFromIndexedDb, pruneIndexedDbBackups, saveToBackend, listFromBackend, getFromBackend, runBackup, listAllBackups, restoreBackup, checkAndTriggerAutoBackup, BackupResult, BackupItem |
+| `andreaniSyncService.ts` | 125 | Consulta en lote del tracking de Andreani con caché de 60 s | clearAndreaniTrackingCache, fetchAndreaniTrackingsBulk, AndreaniTrackResult |
+| `backupService.ts` | 389 | Backups en IndexedDB y disco (API /api/backup) con rotación | describeBackupDestinations, IDB_RETENTION, saveToIndexedDb, listFromIndexedDb, getFromIndexedDb, deleteFromIndexedDb, pruneIndexedDbBackups, saveToBackend, listFromBackend, getFromBackend, runBackup, listAllBackups, restoreBackup, checkAndTriggerAutoBackup, BackupResult, BackupItem |
 | `backupState.ts` | 147 | — | createBackupState, parseBackupState, backupRestoreWarning, persistRestoredBackup, BackupInput, FullAppState, RestorableAppState |
 | `budgetDelivery.ts` | 156 | Plantillas de envío de presupuestos (WhatsApp/correo) y normalización de teléfonos | formatWhatsAppPhone, generateBudgetWhatsAppText, generateBudgetEmailSubject, generateBudgetEmailBody, openWhatsAppForBudget, openEmailForBudget |
 | `cobrosPendientes.ts` | 56 | — | getVentasPendientes, getResumenCobros, filtrarCobros, cumpleFiltroEstadoPago, ResumenCobros |

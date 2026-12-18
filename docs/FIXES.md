@@ -10,7 +10,7 @@ proyecto, con su estado, causa, solución aplicada y forma de verificarla.
 >   **Causa** (técnica, con archivo y línea) y **Solución + verificación**.
 > - Los comandos de verificación son los mismos que usa el CI.
 
-**Última actualización:** 2026-12-18 · **Versión del proyecto:** 0.0.34
+**Última actualización:** 2026-12-18 · **Versión del proyecto:** 0.0.35
 
 ---
 

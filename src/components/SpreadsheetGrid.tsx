@@ -7,6 +7,7 @@ import { GridRow, GridVisibleColumns } from './grid/GridRow';
 import { GridToolbar } from './grid/GridToolbar';
 import { GridPagination } from './grid/GridPagination';
 import { usePermissions } from '../hooks/usePermissions';
+import { useServerSession } from '../hooks/useServerSession';
 import { SalePaymentsModal, NuevoPagoForm } from './payments/SalePaymentsModal';
 import { cumpleFiltroEstadoPago } from '../utils/cobrosPendientes';
 import { useSalePaymentActions } from '../hooks/useSalePaymentActions';
@@ -125,6 +126,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
 
   // Andreani Sync Handling
   const [isSyncingAndreani, setIsSyncingAndreani] = useState(false);
+  const { isPaused: isServerPaused, reason: serverPauseReason } = useServerSession();
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -226,6 +228,15 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
   }, [filteredSales, currentPage, recordsPerPage, showAllRows]);
 
   const handleSyncAndreaniClick = async () => {
+    if (isServerPaused) {
+      alert(
+        serverPauseReason === 'offline'
+          ? 'El seguimiento Andreani está pausado porque no hay conexión con el servidor. Reintentá la conexión desde el aviso superior.'
+          : 'El seguimiento Andreani está pausado porque venció la sesión en el servidor. Reingresá desde el aviso superior para continuar.'
+      );
+      return;
+    }
+
     if (!andreaniHash) {
       alert('Para utilizar el rastreo automático de Andreani, ingresa el Hash de tu cuenta en Ajustes (ícono ⚙).');
       return;
@@ -262,7 +273,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
 
   // Automatic background tracking sync for visible Andreani items
   useEffect(() => {
-    if (!andreaniHash || !onSyncAndreaniTrackings) return;
+    if (!andreaniHash || !onSyncAndreaniTrackings || isServerPaused) return;
 
     const pendingVisible = paginatedSales
       .filter((s) => {
@@ -281,7 +292,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [paginatedSales, andreaniHash, onSyncAndreaniTrackings]);
+  }, [paginatedSales, andreaniHash, onSyncAndreaniTrackings, isServerPaused]);
 
   // Memoized handlers for GridRow stability
   const handleCopyText = useCallback((text: string, id: string) => {

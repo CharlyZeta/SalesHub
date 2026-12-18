@@ -5,6 +5,7 @@ import { formatCurrency } from '../utils/formatters';
 import { fetchWooCommerceProducts, fetchWooCommerceCustomers } from '../utils/wooCommerceApi';
 import { addSystemLog } from '../utils/logger';
 import { formatWooScheduleTime, hasActiveWooScheduler } from '../utils/wooScheduleDisplay';
+import { isServerServicesPaused, onServerSessionResume, reportServerApiFailure } from '../services/serverSessionPause';
 
 interface WooCommerceModalProps {
   isOpen: boolean;
@@ -92,9 +93,11 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
 
   /** Publica solo la configuración (sin sincronizar) para que el servidor programe. */
   const publishConfigToServer = async (cfg: WooCommerceConfig) => {
+    if (isServerServicesPaused()) return false;
     try {
       const res = await fetch('/api/woo/config', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url: cfg.url,
@@ -104,7 +107,11 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
           intervalHours: cfg.syncIntervalHours || 1,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        reportServerApiFailure('woo', res.status);
+        setServerStatus((prev) => ({ ...prev, available: false }));
+        return false;
+      }
       const data = await res.json();
       setServerStatus({
         available: true,
@@ -121,7 +128,8 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
           : 'Configuración publicada sin un temporizador de servidor activo.'
       );
       return true;
-    } catch {
+    } catch (err) {
+      reportServerApiFailure('woo', err);
       // Sin servidor (por ejemplo, build estático servido por otro medio) se sigue
       // usando la programación del navegador.
       setServerStatus((prev) => ({ ...prev, available: false }));
@@ -180,9 +188,14 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
   useEffect(() => {
     let cancelled = false;
     const refreshStatus = async () => {
+      if (isServerServicesPaused()) return;
       try {
-        const res = await fetch('/api/woo/status');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await fetch('/api/woo/status', { credentials: 'same-origin' });
+        if (!res.ok) {
+          reportServerApiFailure('woo', res.status);
+          if (!cancelled) setServerStatus((prev) => ({ ...prev, available: false }));
+          return;
+        }
         const status = await res.json();
         if (cancelled) return;
         setServerStatus({
@@ -192,15 +205,22 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
           lastError: status.lastError ?? null,
           nextRunAt: status.nextRunAt ?? null,
         });
-      } catch {
+      } catch (err) {
+        reportServerApiFailure('woo', err);
         if (!cancelled) setServerStatus((prev) => ({ ...prev, available: false }));
       }
     };
     void refreshStatus();
     const statusTimer = window.setInterval(refreshStatus, 60_000);
+    const unsubscribeResume = onServerSessionResume(() => {
+      if (!cancelled) {
+        void refreshStatus();
+      }
+    });
     return () => {
       cancelled = true;
       window.clearInterval(statusTimer);
+      unsubscribeResume();
     };
   }, []);
 
@@ -210,9 +230,11 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
    * Si el servidor no está disponible, informa `available: false` para usar el modo navegador.
    */
   const syncThroughServer = async (cfg: WooCommerceConfig): Promise<{ available: boolean; snapshot?: any }> => {
+    if (isServerServicesPaused()) return { available: false };
     try {
       const configRes = await fetch('/api/woo/config', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url: cfg.url,
@@ -222,7 +244,11 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
           intervalHours: cfg.syncIntervalHours || 1,
         }),
       });
-      if (!configRes.ok) throw new Error(`HTTP ${configRes.status}`);
+      if (!configRes.ok) {
+        reportServerApiFailure('woo', configRes.status);
+        setServerStatus((prev) => ({ ...prev, available: false }));
+        return { available: false };
+      }
       const statusData = await configRes.json();
       setServerStatus({
         available: true,
@@ -234,15 +260,23 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
 
       const syncRes = await fetch('/api/woo/sync', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(localData || {}),
       });
-      if (!syncRes.ok) throw new Error(`HTTP ${syncRes.status}`);
+      if (!syncRes.ok) {
+        reportServerApiFailure('woo', syncRes.status);
+        setServerStatus((prev) => ({ ...prev, available: false }));
+        return { available: false };
+      }
 
-      const snapshotRes = await fetch('/api/woo/snapshot');
+      const snapshotRes = await fetch('/api/woo/snapshot', { credentials: 'same-origin' });
+      if (!snapshotRes.ok) {
+        reportServerApiFailure('woo', snapshotRes.status);
+      }
       const snapshotData = snapshotRes.ok ? await snapshotRes.json() : null;
 
-      const statusAfter = await fetch('/api/woo/status');
+      const statusAfter = await fetch('/api/woo/status', { credentials: 'same-origin' });
       if (statusAfter.ok) {
         const st = await statusAfter.json();
         setServerStatus({
@@ -252,10 +286,13 @@ const WooCommerceModalInner: React.FC<WooCommerceModalProps> = ({
           lastError: st.lastError ?? null,
           nextRunAt: st.nextRunAt ?? null,
         });
+      } else {
+        reportServerApiFailure('woo', statusAfter.status);
       }
 
       return { available: true, snapshot: snapshotData?.snapshot ?? null };
-    } catch {
+    } catch (err) {
+      reportServerApiFailure('woo', err);
       setServerStatus((prev) => ({ ...prev, available: false }));
       return { available: false };
     }

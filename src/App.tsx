@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
+import { ServerSessionBanner } from './components/ServerSessionBanner';
 import { KpiSummary } from './components/KpiSummary';
 import { SpreadsheetGrid } from './components/SpreadsheetGrid';
 import { AuthModal } from './components/AuthModal';
@@ -65,6 +66,7 @@ import { addSystemLog } from './utils/logger';
 import { BackupItem, listAllBackups, restoreBackup, runBackup, checkAndTriggerAutoBackup } from './utils/backupService';
 import { backupRestoreWarning, persistRestoredBackup } from './utils/backupState';
 import type { RestorableAppState } from './utils/backupState';
+import { isServerServicesPaused, markPendingAutoBackup, onServerSessionResume } from './services/serverSessionPause';
 import { ENCARGOS_CHANGED_EVENT, getEncargosMetrics, notifyEncargosChanged } from './services/encargosService';
 import { useCatalogState } from './hooks/useCatalogState';
 import { useSecurityRole } from './hooks/useSecurityRole';
@@ -286,6 +288,51 @@ export default function App() {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
+  const latestBackupStateRef = useRef({
+    sales,
+    catalog,
+    budgets,
+    customers,
+    config,
+    wooConfig,
+  });
+  useEffect(() => {
+    latestBackupStateRef.current = {
+      sales,
+      catalog,
+      budgets,
+      customers,
+      config,
+      wooConfig,
+    };
+  }, [sales, catalog, budgets, customers, config, wooConfig]);
+
+  // Al reingresar tras una pausa de sesión/conexión, ejecutar el backup automático pendiente (AC-008).
+  useEffect(() => {
+    return onServerSessionResume(async ({ pendingAutoBackup }) => {
+      if (!pendingAutoBackup) return;
+      const currentState = latestBackupStateRef.current;
+      if (!currentState.config.backup?.autoBackup) return;
+      try {
+        const res = await runBackup(currentState);
+        if (!res.successServer && isServerServicesPaused()) {
+          markPendingAutoBackup(true);
+          return;
+        }
+        if (res.successServer || res.successIndexedDb) {
+          const lastBackupDate = new Date().toISOString();
+          setConfig((current) =>
+            current.backup
+              ? { ...current, backup: { ...current.backup, lastBackupDate, lastBackupFilename: res.filename } }
+              : current
+          );
+        }
+      } catch (e) {
+        console.error('Error al ejecutar backup automático pendiente tras reingresar:', e);
+      }
+    });
+  }, []);
+
   // Verificación de backups al inicio
   useEffect(() => {
     const initBackupChecks = async () => {
@@ -307,6 +354,11 @@ export default function App() {
         try {
           const parsedConfig = JSON.parse(savedConfig);
           if (parsedConfig.backup?.autoBackup && parsedConfig.backup?.periodicity === 'startup') {
+            if (isServerServicesPaused()) {
+              markPendingAutoBackup(true);
+              return;
+            }
+
             const currentSales = JSON.parse(localStorage.getItem('app_sales_v1') || '[]');
             const currentCatalog = JSON.parse(localStorage.getItem('app_catalog_v1') || '[]');
             const currentBudgets = JSON.parse(localStorage.getItem('app_budgets_v1') || '[]');
@@ -323,6 +375,10 @@ export default function App() {
             };
 
             const res = await runBackup(fullState);
+            if (!res.successServer && isServerServicesPaused()) {
+              markPendingAutoBackup(true);
+              return;
+            }
             if (res.successServer || res.successIndexedDb) {
               const lastBackupDate = new Date().toISOString();
               setConfig((current) =>
@@ -531,6 +587,9 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
       />
+
+      {/* Server Session / Connection Pause Banner (FEAT-ENTREGAS-004) */}
+      <ServerSessionBanner />
 
       {/* Recovery Banner */}
       {showRecoveryBanner && availableBackup && (

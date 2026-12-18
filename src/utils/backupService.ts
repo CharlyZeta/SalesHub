@@ -2,6 +2,17 @@ import type { AppConfig } from '../types';
 import { createBackupState, parseBackupState } from './backupState';
 import type { BackupInput, FullAppState, RestorableAppState } from './backupState';
 import { addSystemLog } from './logger';
+import { isServerServicesPaused, markPendingAutoBackup, reportServerApiFailure } from '../services/serverSessionPause';
+
+interface HttpError extends Error {
+  status?: number;
+}
+
+function createHttpError(message: string, status: number): HttpError {
+  const error: HttpError = new Error(message);
+  error.status = status;
+  return error;
+}
 
 export interface BackupResult {
   filename: string;
@@ -166,21 +177,32 @@ export const pruneIndexedDbBackups = async (
 export const saveToBackend = async (
   data: FullAppState
 ): Promise<{ success: boolean; filename: string; timestamp: string }> => {
-  const response = await fetch('/api/backup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/backup', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  } catch (err) {
+    reportServerApiFailure('backups', err);
+    throw err;
+  }
   if (!response.ok) {
-    throw new Error(`Error del servidor: ${response.statusText}`);
+    reportServerApiFailure('backups', response.status);
+    throw createHttpError(`Error del servidor: ${response.statusText}`, response.status);
   }
   return response.json();
 };
 
 export const listFromBackend = async (): Promise<BackupItem[]> => {
   try {
-    const response = await fetch('/api/backup/list');
-    if (!response.ok) return [];
+    const response = await fetch('/api/backup/list', { credentials: 'same-origin' });
+    if (!response.ok) {
+      reportServerApiFailure('backups', response.status);
+      return [];
+    }
     const files = await response.json();
     return files.map((f: any) => ({
       filename: f.filename,
@@ -188,20 +210,29 @@ export const listFromBackend = async (): Promise<BackupItem[]> => {
       size: f.size,
       source: 'server' as const,
     }));
-  } catch (_e) {
+  } catch (err) {
+    reportServerApiFailure('backups', err);
     // Fail silently if server is offline or not running Vite dev server
     return [];
   }
 };
 
 export const getFromBackend = async (filename: string): Promise<unknown> => {
-  const response = await fetch('/api/backup/restore', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename }),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/backup/restore', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename }),
+    });
+  } catch (err) {
+    reportServerApiFailure('backups', err);
+    throw err;
+  }
   if (!response.ok) {
-    throw new Error(`Error del servidor al recuperar backup: ${response.statusText}`);
+    reportServerApiFailure('backups', response.status);
+    throw createHttpError(`Error del servidor al recuperar backup: ${response.statusText}`, response.status);
   }
   return response.json();
 };
@@ -265,7 +296,7 @@ export const checkAndTriggerAutoBackup = async (
   opsCount: number,
   config: AppConfig,
   state: BackupInput
-): Promise<{ triggered: false } | (BackupResult & { triggered: true })> => {
+): Promise<{ triggered: false; paused?: boolean } | (BackupResult & { triggered: true })> => {
   const backupConf = config.backup;
   if (!backupConf || !backupConf.autoBackup) {
     return { triggered: false };
@@ -325,8 +356,27 @@ export const checkAndTriggerAutoBackup = async (
   }
 
   if (shouldTrigger) {
+    if (isServerServicesPaused()) {
+      markPendingAutoBackup(true);
+      addSystemLog(
+        'WARN',
+        'BACKUP',
+        'Backup automático pausado por sesión vencida o falta de conexión con el servidor; se ejecutará al reingresar.'
+      );
+      return { triggered: false, paused: true };
+    }
+
     try {
       const res = await runBackup(state);
+      if (!res.successServer && isServerServicesPaused()) {
+        markPendingAutoBackup(true);
+        addSystemLog(
+          'WARN',
+          'BACKUP',
+          'Backup automático pausado por sesión vencida o falta de conexión con el servidor; se ejecutará al reingresar.'
+        );
+        return { triggered: false, paused: true };
+      }
       if (res.successServer || res.successIndexedDb) return { triggered: true, ...res };
     } catch (e: any) {
       console.error('Fallo en backup automático:', e);

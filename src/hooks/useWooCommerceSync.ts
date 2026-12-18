@@ -5,6 +5,8 @@ import { INITIAL_WOO_CONFIG } from '../data/initialData';
 import { addSystemLog } from '../utils/logger';
 import { hasActiveWooScheduler } from '../utils/wooScheduleDisplay';
 import { fetchWooCommerceProducts, fetchWooCommerceCustomers } from '../utils/wooCommerceApi';
+import { isServerServicesPaused, onServerSessionResume, reportServerApiFailure } from '../services/serverSessionPause';
+import { useServerSession } from './useServerSession';
 
 export interface UseWooCommerceSyncProps {
   catalog: CatalogProduct[];
@@ -83,6 +85,8 @@ export function useWooCommerceSync({
 
   const wooSyncBackoffRef = useRef<number>(0);
   const wooSyncNextAttemptRef = useRef<number>(0);
+
+  const { isPaused: isServerPaused } = useServerSession();
 
   const [wooSyncStatus, setWooSyncStatus] = useState<{
     failureCount: number;
@@ -204,9 +208,16 @@ export function useWooCommerceSync({
     let cancelled = false;
 
     const pollServerSync = async () => {
+      if (isServerServicesPaused()) return;
       try {
-        const statusRes = await fetch('/api/woo/status');
-        if (!statusRes.ok) throw new Error(`HTTP ${statusRes.status}`);
+        const statusRes = await fetch('/api/woo/status', { credentials: 'same-origin' });
+        if (!statusRes.ok) {
+          reportServerApiFailure('woo', statusRes.status);
+          if (!cancelled) {
+            setServerSync((prev) => ({ ...prev, available: false }));
+          }
+          return;
+        }
         const status = await statusRes.json();
         if (cancelled) return;
 
@@ -221,8 +232,11 @@ export function useWooCommerceSync({
 
         if (!status.autoSync || !status.hasSnapshot) return;
 
-        const snapshotRes = await fetch('/api/woo/snapshot');
-        if (!snapshotRes.ok) return;
+        const snapshotRes = await fetch('/api/woo/snapshot', { credentials: 'same-origin' });
+        if (!snapshotRes.ok) {
+          reportServerApiFailure('woo', snapshotRes.status);
+          return;
+        }
         const { snapshot } = await snapshotRes.json();
         if (cancelled || !snapshot?.fetchedAt) return;
 
@@ -243,23 +257,31 @@ export function useWooCommerceSync({
           'WooCommerce',
           `Sincronización aplicada desde el servidor: ${snapshot.products?.length ?? 0} productos y ${snapshot.customers?.length ?? 0} clientes (traídos con la app cerrada).`
         );
-      } catch {
+      } catch (err) {
+        reportServerApiFailure('woo', err);
         if (!cancelled) {
           setServerSync((prev) => ({ ...prev, available: false }));
         }
       }
     };
 
-    pollServerSync();
+    void pollServerSync();
     const timer = setInterval(pollServerSync, 60000);
+    const unsubscribeResume = onServerSessionResume(() => {
+      if (!cancelled) {
+        void pollServerSync();
+      }
+    });
     return () => {
       cancelled = true;
       clearInterval(timer);
+      unsubscribeResume();
     };
   }, [wooConfig.ultimoSync, setCatalog, setCustomers]);
 
   // Sincronización automática de navegador (cuando no hay servidor activo)
   useEffect(() => {
+    if (isServerPaused) return;
     if (serverSync.available && serverSync.autoSync) return;
     if (!wooConfig.autoSync || !wooConfig.url || !wooConfig.conectado) {
       return;
@@ -271,6 +293,7 @@ export function useWooCommerceSync({
     const MAX_RETRY_MS = 30 * 60 * 1000;
 
     const checkAutoSync = async () => {
+      if (isServerServicesPaused()) return;
       const now = Date.now();
       if (now < wooSyncNextAttemptRef.current) return;
 
@@ -327,7 +350,7 @@ export function useWooCommerceSync({
     checkAutoSync();
     const intervalTimer = setInterval(checkAutoSync, 60000);
     return () => clearInterval(intervalTimer);
-  }, [wooConfig, serverSync.available, serverSync.autoSync, handleSyncCatalog, handleSyncCustomers]);
+  }, [wooConfig, serverSync.available, serverSync.autoSync, isServerPaused, handleSyncCatalog, handleSyncCustomers]);
 
   return {
     wooConfig,

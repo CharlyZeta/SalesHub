@@ -416,6 +416,20 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     return sesion;
   }
 
+  /**
+   * Valida sesión y rol para otras rutas del servidor (FEAT-ENTREGAS-004).
+   * @param {import('node:http').IncomingMessage} req
+   * @param {string[]} [rolesPermitidos]
+   */
+  function verificarAcceso(req, rolesPermitidos) {
+    const sesion = sesionDe(req);
+    if (!sesion) return { ok: false, status: 401, error: 'Sesión requerida' };
+    if (Array.isArray(rolesPermitidos) && !rolesPermitidos.includes(sesion.rol)) {
+      return { ok: false, status: 403, error: 'Rol no permitido' };
+    }
+    return { ok: true, sesion };
+  }
+
   async function login(req, res) {
     const cuerpo = await leerCuerpo(req, MAX_CUERPO_LOGIN_BYTES);
     const usuario = typeof cuerpo?.usuario === 'string' ? cuerpo.usuario : '';
@@ -539,5 +553,5 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     }
   }
 
-  return { handle, copiarDatos };
+  return { handle, copiarDatos, sesionDe, verificarAcceso };
 }

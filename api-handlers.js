@@ -300,7 +300,12 @@ async function handleBackupRestore(req, res, backupsDir) {
 
     const safeFilename = path.basename(filename);
     const filePath = path.join(backupsDir, safeFilename);
-    if (fs.existsSync(filePath) && safeFilename.startsWith('backup-') && safeFilename.endsWith('.json')) {
+    if (
+      fs.existsSync(filePath) &&
+      fs.statSync(filePath).isFile() &&
+      safeFilename.startsWith('backup-') &&
+      safeFilename.endsWith('.json')
+    ) {
       const data = fs.readFileSync(filePath, 'utf-8');
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(data);
@@ -473,6 +478,22 @@ function getVentasService(dataDir) {
 }
 
 // ---------------------------------------------------------------------------
+// Control de acceso para rutas de servicios (FEAT-ENTREGAS-004)
+// ---------------------------------------------------------------------------
+
+const ROLES_OPERADOR_ADMIN = ['OPERADOR', 'ADMIN'];
+const ROLES_ADMIN = ['ADMIN'];
+
+function exigirAcceso(req, res, ventasSvc, rolesPermitidos) {
+  const acceso = ventasSvc.verificarAcceso(req, rolesPermitidos);
+  if (!acceso.ok) {
+    sendJson(res, acceso.status, { error: acceso.error });
+    return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Router principal
 // ---------------------------------------------------------------------------
 
@@ -502,63 +523,87 @@ export async function handleApiRequest(req, res, options = {}) {
     return true;
   }
 
-  // --- Backups ---
-  if (pathname === '/api/backup/list' && req.method === 'GET') {
-    await handleBackupList(req, res, backupsDir);
-    return true;
-  }
-
-  if (pathname.startsWith('/api/backup') && req.method === 'POST') {
-    if (pathname === '/api/backup/restore') {
+  // --- Backups (BR-001, BR-002, BR-004, BR-006) ---
+  if (pathname.startsWith('/api/backup')) {
+    if (pathname === '/api/backup/restore' && req.method === 'POST') {
+      if (!exigirAcceso(req, res, ventasSvc, ROLES_ADMIN)) return true;
       await handleBackupRestore(req, res, backupsDir);
-    } else {
+      return true;
+    }
+
+    if (pathname === '/api/backup/list' && req.method === 'GET') {
+      if (!exigirAcceso(req, res, ventasSvc, ROLES_OPERADOR_ADMIN)) return true;
+      await handleBackupList(req, res, backupsDir);
+      return true;
+    }
+
+    if (req.method === 'POST') {
+      if (!exigirAcceso(req, res, ventasSvc, ROLES_OPERADOR_ADMIN)) return true;
       await handleBackupSave(req, res, backupsDir, retention, ventasSvc);
+      return true;
     }
+
+    if (!exigirAcceso(req, res, ventasSvc, ROLES_OPERADOR_ADMIN)) return true;
+    sendJson(res, 404, { error: 'Ruta no encontrada' });
     return true;
   }
 
-  // --- Tracking Andreani ---
-  if (pathname === '/api/tracking/andreani/bulk' && req.method === 'POST') {
-    await handleAndreaniBulk(req, res, logFile);
-    return true;
-  }
+  // --- Tracking Andreani (BR-001, BR-006) ---
+  if (pathname === '/api/tracking/andreani' || pathname.startsWith('/api/tracking/andreani/')) {
+    if (!exigirAcceso(req, res, ventasSvc, ROLES_OPERADOR_ADMIN)) return true;
 
-  if (pathname.startsWith('/api/tracking/andreani/') && req.method === 'GET') {
-    const segments = pathname.split('/').filter(Boolean);
-    const trackingNumber = segments[segments.length - 1] || '';
-    if (trackingNumber && trackingNumber !== 'bulk') {
-      await handleAndreaniSingle(req, res, trackingNumber, logFile);
-    } else {
-      sendJson(res, 404, { error: 'Ruta no encontrada' });
+    if (pathname === '/api/tracking/andreani/bulk' && req.method === 'POST') {
+      await handleAndreaniBulk(req, res, logFile);
+      return true;
     }
+
+    if (pathname.startsWith('/api/tracking/andreani/') && req.method === 'GET') {
+      const segments = pathname.split('/').filter(Boolean);
+      const trackingNumber = segments[segments.length - 1] || '';
+      if (trackingNumber && trackingNumber !== 'bulk') {
+        await handleAndreaniSingle(req, res, trackingNumber, logFile);
+      } else {
+        sendJson(res, 404, { error: 'Ruta no encontrada' });
+      }
+      return true;
+    }
+
+    sendJson(res, 404, { error: 'Ruta no encontrada' });
     return true;
   }
 
-  // --- Sincronización de WooCommerce (servidor) ---
-  const wooSvc = getWooService(dataDir, woo);
+  // --- Sincronización de WooCommerce (servidor) (BR-001, BR-005, BR-006) ---
+  if (pathname.startsWith('/api/woo')) {
+    if (pathname === '/api/woo/config' && (req.method === 'POST' || req.method === 'DELETE')) {
+      if (!exigirAcceso(req, res, ventasSvc, ROLES_ADMIN)) return true;
+      const wooSvc = getWooService(dataDir, woo);
+      if (req.method === 'POST') {
+        await handleWooSetConfig(req, res, wooSvc);
+      } else {
+        await handleWooClearConfig(req, res, wooSvc);
+      }
+      return true;
+    }
 
-  if (pathname === '/api/woo/status' && req.method === 'GET') {
-    await handleWooStatus(req, res, wooSvc);
-    return true;
-  }
+    if (!exigirAcceso(req, res, ventasSvc, ROLES_OPERADOR_ADMIN)) return true;
+    const wooSvc = getWooService(dataDir, woo);
 
-  if (pathname === '/api/woo/snapshot' && req.method === 'GET') {
-    await handleWooSnapshot(req, res, wooSvc);
-    return true;
-  }
+    if (pathname === '/api/woo/status' && req.method === 'GET') {
+      await handleWooStatus(req, res, wooSvc);
+      return true;
+    }
 
-  if (pathname === '/api/woo/config' && req.method === 'POST') {
-    await handleWooSetConfig(req, res, wooSvc);
-    return true;
-  }
+    if (pathname === '/api/woo/snapshot' && req.method === 'GET') {
+      await handleWooSnapshot(req, res, wooSvc);
+      return true;
+    }
 
-  if (pathname === '/api/woo/config' && req.method === 'DELETE') {
-    await handleWooClearConfig(req, res, wooSvc);
-    return true;
-  }
+    if (pathname === '/api/woo/sync' && req.method === 'POST') {
+      await handleWooSyncNow(req, res, wooSvc);
+      return true;
+    }
 
-  if (pathname === '/api/woo/sync' && req.method === 'POST') {
-    await handleWooSyncNow(req, res, wooSvc);
+    sendJson(res, 404, { error: 'Ruta no encontrada' });
     return true;
   }
 

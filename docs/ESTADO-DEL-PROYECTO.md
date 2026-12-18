@@ -5,8 +5,8 @@ Pensado para retomar el trabajo en cualquier momento (o para que otra persona en
 el punto exacto en el que está el desarrollo).
 
 **Última actualización:** 2026-12-18
-**En curso:** `feat/entregas-servidor` integrada en `master` (`FEAT-ENTREGAS-001` y `FEAT-REMITOS-001` cerrados, 366 tests en verde). Siguen `FEAT-ENTREGAS-004` (sesión en backup/WooCommerce/Andreani; falta definir Andreani sin sesión), `FEAT-ENTREGAS-002` (vistas `/vista-entregas` y `/reparto`) y `FEAT-ENTREGAS-003` (conexión de la app; falta definir restaurar copias sin `uid`), los tres en `DRAFT/GATE`. No exponer el servidor antes de completar `FEAT-ENTREGAS-004`.
-**Versión del proyecto:** 0.0.34
+**En curso:** `FEAT-ENTREGAS-004` cerrado (`RESOLVED`, 22/22, 387 tests en verde): el servidor ya protege `/api/backup*`, `/api/woo*` y `/api/tracking/andreani/*` por sesión y rol, habilitando su exposición segura. Siguen `FEAT-ENTREGAS-002` (vistas `/vista-entregas` y `/reparto`) y `FEAT-ENTREGAS-003` (conexión de la app principal; falta definir restaurar copias sin `uid`), ambos en `DRAFT/GATE`.
+**Versión del proyecto:** 0.0.35
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
 
@@ -22,15 +22,15 @@ documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 | Área                       | Estado                                                                         |
 | :------------------------- | :----------------------------------------------------------------------------- |
 | Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
-| Tests                      | **32 archivos / 366 tests** (Vitest)                                           |
+| Tests                      | **33 archivos / 387 tests** (Vitest)                                           |
 | Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)               |
-| Dependencias               | **0 ciclos circulares** (Madge, 122 archivos analizados)                       |
+| Dependencias               | **0 ciclos circulares** (Madge, 126 archivos analizados)                       |
 | Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
 | CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
 | Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)                  |
 | Encargos y Demanda         | **Módulo entregado (`FEAT-ENCARGOS-001`)**: Tablero + Lista de Compras         |
-| Remitos y Entregas         | **`FEAT-REMITOS-001` y servidor `FEAT-ENTREGAS-001` entregados en `master`**   |
-| Repositorio                | Rama `master` al día con `feat/entregas-servidor`                              |
+| Remitos y Entregas         | **`FEAT-REMITOS-001`, `FEAT-ENTREGAS-001` y `FEAT-ENTREGAS-004` en `master`**  |
+| Repositorio                | Rama `master` al día (`feat/entregas-servidor` eliminada en local y remoto)    |
 
 ---
 
@@ -185,6 +185,12 @@ encuentre los tests.
 - **Mejoras de UI, geo y accesibilidad:** estado de pago compacto con saldo en la grilla (`PaymentStatusBadge`), `FIX-GEO-004` (coordenadas pegadas sin red y clasificación de respuestas sin consumir cuota), refactor SonarQube de coordenadas y fix a11y en `RemitoParcialModal`.
 - **Ordenamiento de ramas y contratos:** integración fast-forward de `feat/entregas-servidor` en `master`, cierre a `RESOLVED` de los contratos ya completados y archivo/cierre de los obsoletos (`01-FIX-0001`, `FIX-SEC-001`).
 
+### 2.14 Protección de API y pausa de servicios por sesión (`FEAT-ENTREGAS-004`, 2026-12-18)
+
+- **FEAT-ENTREGAS-004 (`RESOLVED`, 22/22):** `server-ventas.js` expone `verificarAcceso(req, roles)` y `api-handlers.js` exige sesión (`sh_session`) y rol en todas las rutas `/api/backup*`, `/api/woo*` y `/api/tracking/andreani/*` (`401` sin sesión, `403` sin rol, copia de `data/` no descargable por HTTP, temporizador WooCommerce del servidor independiente de la sesión HTTP).
+- **Pausa con aviso en frontend:** coordinador `serverSessionPause.ts` + `useServerSession.ts` + `ServerSessionBanner.tsx` integrados en `backupService.ts`, `useWooCommerceSync.ts`, `WooCommerceModal.tsx`, `andreaniSyncService.ts`, `SpreadsheetGrid.tsx` y `App.tsx`; pausa backups automáticos, WooCommerce y seguimiento Andreani ante sesión vencida o falta de conexión y los reanuda al reingresar.
+- **Limpieza de ramas:** eliminada la rama ya integrada `feat/entregas-servidor` en local y remoto.
+
 ---
 
 ## 3. Estado técnico actual
@@ -207,7 +213,6 @@ Detalle completo, con causa y plan, en `docs/FIXES.md`.
 
 | Prioridad | ID                     | Pendiente                                                                                                     |
 | :-------: | :--------------------- | :------------------------------------------------------------------------------------------------------------ |
-|   Alta    | **FEAT-ENTREGAS-004**  | Sesión obligatoria en `/api/backup*`, `/api/woo*` y `/api/tracking/andreani/*` (bloquea exponer el servidor)  |
 |   Alta    | **FEAT-ENTREGAS-002**  | Vistas separadas `/vista-entregas` (solo lectura) y `/reparto` (DRAFT/GATE)                                   |
 |   Alta    | **FEAT-ENTREGAS-003**  | Conexión de la app principal con el servidor y lápidas de borrado (DRAFT/GATE)                                |
 |   Media   | **Verificaciones SDD** | Cerrar los tildes `humano` / UI pendientes en 9 contratos `APPROVED/LOOP` ya entregados (`sdd status`)        |
@@ -237,7 +242,7 @@ npm run dev:stable    # desarrollo sin HMR ni watcher (menos recargas)
 npm run stable        # build + servidor de producción (cero recargas automáticas)
 npm start             # servir el build ya compilado
 npm run lint          # tsc --noEmit + ESLint
-npm test              # 32 suites / 366 tests
+npm test              # 33 suites / 387 tests
 npm run test:coverage # cobertura (utils + capa de API)
 npm run build         # bundle de producción
 ```
@@ -296,7 +301,7 @@ y no volcar archivos ni JSON enteros en el chat.
 1. `git pull` y `npm install` (los hooks se reinstalan solos con el script `prepare`).
 2. `npm run graph:doctor` → estado del grafo, hooks y artefactos (sin costo de tokens).
 3. `npm run lint && npm test` para confirmar que el punto de partida está sano.
-4. Elegir el próximo contrato con `sdd status` (prioridad: `FEAT-ENTREGAS-004` → `002` → `003`)
+4. Elegir el próximo contrato con `sdd status` (prioridad: `FEAT-ENTREGAS-002` → `003`)
    o un pendiente de `docs/FIXES.md`.
 5. Al terminar: `npm run map` (o lo hace el hook), actualizar este documento,
    `CHANGELOG.txt`, commitear, pushear y verificar el CI. Cerrar con **`/compact`**.
@@ -305,4 +310,4 @@ y no volcar archivos ni JSON enteros en el chat.
 
 > “Retomamos SalesHub. Leé `AGENTS.md`, `docs/ESTADO-DEL-PROYECTO.md` y
 > `docs/MAPA-DEL-CODIGO.md`, verificá `sdd status` y seguimos con
-> **`FEAT-ENTREGAS-004` | `FEAT-ENTREGAS-002` | `FEAT-ENTREGAS-003`**.”
+> **`FEAT-ENTREGAS-002` | `FEAT-ENTREGAS-003`**.”

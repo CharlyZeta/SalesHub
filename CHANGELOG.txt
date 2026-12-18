@@ -6,7 +6,16 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Próximos cambios: `FEAT-ENTREGAS-004`, `FEAT-ENTREGAS-002`, `FEAT-ENTREGAS-003`.)_
+_(Próximos cambios: `FEAT-ENTREGAS-002`, `FEAT-ENTREGAS-003`.)_
+
+## [0.0.35] - 2026-12-18
+
+### feat
+- **FEAT-ENTREGAS-004:** sesión y rol obligatorios en el servidor para `/api/backup*`, `/api/woo*` y `/api/tracking/andreani/*` (`OPERADOR`/`ADMIN` en lectura/subida/sync/tracking; solo `ADMIN` en `POST /api/backup/restore` y `POST`/`DELETE /api/woo/config`; `REPARTO` bloqueado con 403; sin sesión → 401 sin ejecutar la operación; copia de `data/` no descargable por HTTP).
+- **Pausa con aviso y reanudación al reingresar:** nuevo coordinador `serverSessionPause`, hook `useServerSession` y banner `ServerSessionBanner` que pausan backups automáticos, WooCommerce y seguimiento Andreani ante sesión vencida o falta de conexión sin afectar el resto de la app, y los reanudan automáticamente al reingresar (sin guardar contraseña). El temporizador WooCommerce del servidor sigue corriendo aunque venza la sesión HTTP.
+
+### test
+- **Suite `FEAT-ENTREGAS-004`:** 21 tests dedicados cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-03`, `BR-001..BR-007`, `AC-001..AC-008`) y actualización de helpers de sesión en suites de API existentes (total: 33 suites / 387 tests).
 
 ## [0.0.34] - 2026-12-18
 

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { handleApiRequest } from '../../api-handlers.js';
 import { createWooService, mergeCatalog, mergeCustomers } from '../../server-woo.js';
+import { crearCredencial, createVentasService } from '../../server-ventas.js';
 
 /**
  * Sincronización de WooCommerce del lado del servidor (Fix E / W2).
@@ -32,9 +33,11 @@ function createReq({ method = 'GET', url = '/', headers = {}, body }: any = {}):
 function createRes(): any {
   return {
     statusCode: 0,
+    headers: {} as Record<string, string>,
     body: '',
-    writeHead(status: number) {
+    writeHead(status: number, headers: Record<string, string> = {}) {
       this.statusCode = status;
+      this.headers = headers;
       return this;
     },
     end(chunk?: string) {
@@ -65,9 +68,27 @@ function wooResponse(items: any[]) {
 
 describe('API WooCommerce del servidor (Fix E)', () => {
   let dataDir: string;
+  let ventas: ReturnType<typeof createVentasService>;
+  let adminCookie: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'saleshub-woo-'));
+    const cred = crearCredencial('clave-admin');
+    fs.writeFileSync(
+      path.join(dataDir, 'usuarios.json'),
+      JSON.stringify([{ usuario: 'admin', rol: 'ADMIN', ...cred }]),
+      'utf-8'
+    );
+    ventas = createVentasService({ dataDir });
+    const loginRes = await call(
+      createReq({
+        method: 'POST',
+        url: '/api/auth/login',
+        body: JSON.stringify({ usuario: 'admin', password: 'clave-admin' }),
+      }),
+      { dataDir, ventas }
+    );
+    adminCookie = String(loginRes.headers['Set-Cookie'] || '').split(';')[0];
   });
 
   afterEach(() => {
@@ -75,8 +96,11 @@ describe('API WooCommerce del servidor (Fix E)', () => {
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
+  const apiCall = (params: any) =>
+    call(createReq({ ...params, headers: { cookie: adminCookie, ...(params.headers || {}) } }), { dataDir, ventas });
+
   it('reporta el estado inicial como no configurado', async () => {
-    const res = await call(createReq({ url: '/api/woo/status' }), { dataDir });
+    const res = await apiCall({ url: '/api/woo/status' });
     expect(res.statusCode).toBe(200);
     const status = res.json();
     expect(status.configured).toBe(false);
@@ -86,20 +110,17 @@ describe('API WooCommerce del servidor (Fix E)', () => {
   });
 
   it('guarda la configuración sin exponer las credenciales', async () => {
-    const res = await call(
-      createReq({
-        method: 'POST',
-        url: '/api/woo/config',
-        body: JSON.stringify({
-          url: 'https://tienda-de-prueba.com',
-          consumerKey: 'ck_secreta',
-          consumerSecret: 'cs_secreta',
-          autoSync: true,
-          intervalHours: 4,
-        }),
+    const res = await apiCall({
+      method: 'POST',
+      url: '/api/woo/config',
+      body: JSON.stringify({
+        url: 'https://tienda-de-prueba.com',
+        consumerKey: 'ck_secreta',
+        consumerSecret: 'cs_secreta',
+        autoSync: true,
+        intervalHours: 4,
       }),
-      { dataDir }
-    );
+    });
 
     expect(res.statusCode).toBe(200);
     const status = res.json().status;
@@ -117,14 +138,11 @@ describe('API WooCommerce del servidor (Fix E)', () => {
   });
 
   it('sincroniza productos y clientes y publica el snapshot', async () => {
-    await call(
-      createReq({
-        method: 'POST',
-        url: '/api/woo/config',
-        body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs', autoSync: true }),
-      }),
-      { dataDir }
-    );
+    await apiCall({
+      method: 'POST',
+      url: '/api/woo/config',
+      body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs', autoSync: true }),
+    });
 
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).includes('/products')) {
@@ -153,14 +171,14 @@ describe('API WooCommerce del servidor (Fix E)', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const res = await call(createReq({ method: 'POST', url: '/api/woo/sync', body: '{}' }), { dataDir });
+    const res = await apiCall({ method: 'POST', url: '/api/woo/sync', body: '{}' });
     expect(res.statusCode).toBe(200);
     const result = res.json();
     expect(result.ok).toBe(true);
     expect(result.products).toBe(1);
     expect(result.customers).toBe(1);
 
-    const snapshotRes = await call(createReq({ url: '/api/woo/snapshot' }), { dataDir });
+    const snapshotRes = await apiCall({ url: '/api/woo/snapshot' });
     const snapshot = snapshotRes.json().snapshot;
     expect(snapshot.products[0]).toMatchObject({
       id: 'woo-prod-1',
@@ -176,7 +194,7 @@ describe('API WooCommerce del servidor (Fix E)', () => {
     });
     expect(typeof snapshot.fetchedAt).toBe('string');
 
-    const status = (await call(createReq({ url: '/api/woo/status' }), { dataDir })).json();
+    const status = (await apiCall({ url: '/api/woo/status' })).json();
     expect(status.lastError).toBeNull();
     expect(status.lastCounts).toEqual({ products: 1, customers: 1 });
     expect(status.schedulerEnabled).toBe(false);
@@ -184,14 +202,11 @@ describe('API WooCommerce del servidor (Fix E)', () => {
   });
 
   it('registra el error y no deja snapshot cuando la API falla', async () => {
-    await call(
-      createReq({
-        method: 'POST',
-        url: '/api/woo/config',
-        body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs' }),
-      }),
-      { dataDir }
-    );
+    await apiCall({
+      method: 'POST',
+      url: '/api/woo/config',
+      body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs' }),
+    });
 
     vi.stubGlobal(
       'fetch',
@@ -202,50 +217,44 @@ describe('API WooCommerce del servidor (Fix E)', () => {
       }))
     );
 
-    const res = await call(createReq({ method: 'POST', url: '/api/woo/sync', body: '{}' }), { dataDir });
+    const res = await apiCall({ method: 'POST', url: '/api/woo/sync', body: '{}' });
     expect(res.statusCode).toBe(500);
     expect(String(res.json().error)).toContain('401');
 
-    const status = (await call(createReq({ url: '/api/woo/status' }), { dataDir })).json();
+    const status = (await apiCall({ url: '/api/woo/status' })).json();
     expect(status.lastError).toContain('401');
     expect(status.hasSnapshot).toBe(false);
   });
 
   it('no sincroniza si faltan credenciales', async () => {
-    await call(
-      createReq({
-        method: 'POST',
-        url: '/api/woo/config',
-        body: JSON.stringify({ url: 'https://tienda.com', autoSync: true }),
-      }),
-      { dataDir }
-    );
+    await apiCall({
+      method: 'POST',
+      url: '/api/woo/config',
+      body: JSON.stringify({ url: 'https://tienda.com', autoSync: true }),
+    });
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const res = await call(createReq({ method: 'POST', url: '/api/woo/sync', body: '{}' }), { dataDir });
+    const res = await apiCall({ method: 'POST', url: '/api/woo/sync', body: '{}' });
     expect(res.statusCode).toBe(500);
     expect(String(res.json().error)).toMatch(/credenciales/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('permite desactivar la sincronización del servidor', async () => {
-    await call(
-      createReq({
-        method: 'POST',
-        url: '/api/woo/config',
-        body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs', autoSync: true }),
-      }),
-      { dataDir }
-    );
-    const res = await call(createReq({ method: 'DELETE', url: '/api/woo/config' }), { dataDir });
+    await apiCall({
+      method: 'POST',
+      url: '/api/woo/config',
+      body: JSON.stringify({ url: 'https://tienda.com', consumerKey: 'ck', consumerSecret: 'cs', autoSync: true }),
+    });
+    const res = await apiCall({ method: 'DELETE', url: '/api/woo/config' });
     expect(res.statusCode).toBe(200);
     expect(res.json().status.configured).toBe(false);
     expect(res.json().status.hasCredentials).toBe(false);
   });
 
   it('rechaza configuración con JSON inválido', async () => {
-    const res = await call(createReq({ method: 'POST', url: '/api/woo/config', body: '{roto' }), { dataDir });
+    const res = await apiCall({ method: 'POST', url: '/api/woo/config', body: '{roto' });
     expect(res.statusCode).toBe(400);
   });
 });

@@ -802,19 +802,26 @@ describe('FEAT-ENTREGAS-001 Business Rules', () => {
 
   it('BR-007: el backup incluye ventas.json y usuarios.json en el servidor, sin descarga HTTP', async () => {
     await sync([venta('A')]);
-    const backup = await pedir('POST', '/api/backup', { body: { sales: [] } });
+    const adminCookie = await sesion('ADMIN');
+    const operadorCookie = await sesion('OPERADOR');
+    const backup = await pedir('POST', '/api/backup', { cookie: operadorCookie, body: { sales: [] } });
     expect(backup.status).toBe(200);
     const copia = backup.json.filename.replace(/^backup-/, 'data-').replace(/\.json$/, '');
     for (const nombre of ['ventas.json', 'usuarios.json']) {
       expect(fs.readFileSync(path.join(backupsDir, copia, nombre), 'utf-8')).toBe(leerTexto(nombre));
     }
 
-    const lista = await pedir('GET', '/api/backup/list');
+    const lista = await pedir('GET', '/api/backup/list', { cookie: operadorCookie });
     expect(lista.json.map((f: any) => f.filename)).toEqual([backup.json.filename]);
     for (const filename of [copia, `${copia}/usuarios.json`, 'usuarios.json', `${copia}/ventas.json`]) {
-      expect((await pedir('POST', '/api/backup/restore', { body: { filename } })).status).toBe(404);
+      expect((await pedir('POST', '/api/backup/restore', { cookie: adminCookie, body: { filename } })).status).toBe(
+        404
+      );
     }
-    const descargado = await pedir('POST', '/api/backup/restore', { body: { filename: backup.json.filename } });
+    const descargado = await pedir('POST', '/api/backup/restore', {
+      cookie: adminCookie,
+      body: { filename: backup.json.filename },
+    });
     expect(descargado.json).toEqual({ sales: [] });
   });
 
@@ -822,11 +829,12 @@ describe('FEAT-ENTREGAS-001 Business Rules', () => {
     'BR-007: si falla la copia de data/ (%s), el backup entero responde error',
     async (nombre) => {
       await sync([venta('A')]);
+      const operadorCookie = await sesion('OPERADOR');
       vi.spyOn(fs.promises, 'copyFile').mockImplementation(async (origen) => {
         if (String(origen).endsWith(nombre)) throw new Error('copia fallida');
       });
 
-      const r = await pedir('POST', '/api/backup', { body: { sales: [] } });
+      const r = await pedir('POST', '/api/backup', { cookie: operadorCookie, body: { sales: [] } });
 
       expect(r.status).toBe(500);
       expect(r.json.success).toBeUndefined();

@@ -1,5 +1,6 @@
 import { mapAndreaniTrackingStatus } from './andreaniStatusMapper';
 import { ShippingStatus } from '../types';
+import { reportServerApiFailure } from '../services/serverSessionPause';
 
 export interface AndreaniTrackResult {
   tracking_number: string;
@@ -53,16 +54,24 @@ export async function fetchAndreaniTrackingsBulk(
     return results;
   }
 
-  const response = await fetch('/api/tracking/andreani/bulk', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-andreani-hash': andreaniHash,
-    },
-    body: JSON.stringify({ trackingNumbers: toFetch }),
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/tracking/andreani/bulk', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-andreani-hash': andreaniHash,
+      },
+      body: JSON.stringify({ trackingNumbers: toFetch }),
+    });
+  } catch (err) {
+    reportServerApiFailure('andreani', err);
+    throw err;
+  }
 
   if (!response.ok) {
+    reportServerApiFailure('andreani', response.status);
     let errMsg = response.statusText;
     try {
       const errData = await response.json();
@@ -70,7 +79,9 @@ export async function fetchAndreaniTrackingsBulk(
         errMsg = errData.error;
       }
     } catch (_) {}
-    throw new Error(`Error en servidor Andreani: ${errMsg}`);
+    const error = new Error(`Error en servidor Andreani: ${errMsg}`) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
   }
 
   const rawData = await response.json();
