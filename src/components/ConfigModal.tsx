@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Settings, Sliders, Building2, ShieldCheck, Database, Check, Users, Shield } from 'lucide-react';
+import { X, Settings, Sliders, Building2, ShieldCheck, Database, Check, Users, Shield, Server } from 'lucide-react';
 import { AppConfig, SecurityConfig, GoogleMapsUsage, UserRole } from '../types';
 import { INITIAL_COMPANY_CONFIG } from '../data/initialData';
 import { hashPin, isHashedPin, verifyPin, verifyPassword } from '../utils/security';
@@ -14,14 +14,31 @@ import {
 import { backupRestoreWarning } from '../utils/backupState';
 import type { BackupInput, RestorableAppState } from '../utils/backupState';
 import { addSystemLog } from '../utils/logger';
-import { canManageSecurity, hayAdminConCredencialesSeguras } from '../utils/securityAccess';
+import { canManageSecurity, canOpenConfig, hayAdminConCredencialesSeguras } from '../utils/securityAccess';
 import { DEFAULT_ADMIN_CREDENTIALS, ensureDefaultAdminExists } from '../services/userService';
+import { describeServerRestoreNotice, prepareRestoredSalesWithUids } from '../services/ventasSyncService';
+import type { ConnectVentasResult, VentasSyncServerRole, VentasSyncStatus } from '../services/ventasSyncService';
 import { ConfigGeneralTab } from './ConfigGeneralTab';
 import { ConfigEmpresaTab } from './ConfigEmpresaTab';
 import { ConfigSecurityTab } from './ConfigSecurityTab';
 import { ConfigBackupsTab } from './ConfigBackupsTab';
 import { ConfigUsersTab } from './config/ConfigUsersTab';
 import { ConfigPermissionsTab } from './config/ConfigPermissionsTab';
+import { ConfigServidorTab } from './config/ConfigServidorTab';
+
+export interface ConfigModalVentasSyncProps {
+  status: VentasSyncStatus;
+  connected: boolean;
+  serverUser: string | null;
+  serverRol: VentasSyncServerRole | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  pendingDeletionsCount: number;
+  hasPendingRestore: boolean;
+  onConnect: (usuario: string, password: string) => Promise<ConnectVentasResult>;
+  onDisconnect: () => Promise<unknown>;
+  onSyncNow: () => Promise<unknown>;
+}
 
 interface ConfigModalProps {
   isOpen: boolean;
@@ -32,9 +49,10 @@ interface ConfigModalProps {
   onRestoreBackup: (state: RestorableAppState) => void;
   fullAppState: BackupInput;
   currentRole?: UserRole;
+  ventasSync?: ConfigModalVentasSyncProps;
 }
 
-type ConfigTab = 'general' | 'empresa' | 'users' | 'permissions' | 'security' | 'backups';
+type ConfigTab = 'general' | 'empresa' | 'servidor' | 'users' | 'permissions' | 'security' | 'backups';
 
 export const ConfigModal: React.FC<ConfigModalProps> = ({
   isOpen,
@@ -45,12 +63,15 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   onRestoreBackup,
   fullAppState,
   currentRole,
+  ventasSync,
 }) => {
   const [activeTab, setActiveTab] = useState<ConfigTab>('general');
+  const seguridadActiva = Boolean(config.seguridad?.seguridadHabilitada);
+  const puedeAbrirConfig = canOpenConfig(currentRole, seguridadActiva);
   // FIX-AUTH-003: el rol proviene de la sesión autenticada (prop `currentRole`).
   // Antes se leía `config.seguridad.rolActual`, un campo que nunca se escribía,
   // por lo que el panel de usuarios quedaba inaccesible incluso para un ADMIN.
-  const puedeGestionarSeguridad = canManageSecurity(currentRole, Boolean(config.seguridad?.seguridadHabilitada));
+  const puedeGestionarSeguridad = canManageSecurity(currentRole, seguridadActiva);
 
   const defaultEmpresa = config.empresa ||
     INITIAL_COMPANY_CONFIG || {
@@ -241,7 +262,8 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
     }
   }, [isOpen, activeTab]);
 
-  if (!isOpen) return null;
+  // BR-004 / AC-007 (FEAT-ENTREGAS-003): un OPERADOR local nunca puede abrir Configuración.
+  if (!isOpen || !puedeAbrirConfig) return null;
 
   const handleManualBackup = async () => {
     setBackupStatus(null);
@@ -270,8 +292,13 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
   const handleRestore = async (item: BackupItem) => {
     try {
       const restoredState = await restoreBackup(item);
-      if (!confirm(`¿Restaurar la copia "${item.filename}"?\n\n${backupRestoreWarning(restoredState)}`)) return;
-      onRestoreBackup(restoredState);
+      const prepared = prepareRestoredSalesWithUids(restoredState.sales, fullAppState.sales);
+      const serverNotice = describeServerRestoreNotice(prepared, Boolean(ventasSync?.connected));
+      const warningText = serverNotice
+        ? `${backupRestoreWarning(restoredState)}\n\n${serverNotice}`
+        : backupRestoreWarning(restoredState);
+      if (!confirm(`¿Restaurar la copia "${item.filename}"?\n\n${warningText}`)) return;
+      onRestoreBackup({ ...restoredState, sales: prepared.sales });
       alert('Copia de seguridad restaurada correctamente.');
       onClose();
     } catch (error) {
@@ -422,6 +449,22 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
             <span>Empresa / Firma</span>
           </button>
 
+          {ventasSync && (
+            <button
+              id="tab-config-servidor"
+              type="button"
+              onClick={() => setActiveTab('servidor')}
+              className={`py-1.5 px-3.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'servidor'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <Server className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Servidor</span>
+            </button>
+          )}
+
           {puedeGestionarSeguridad && (
             <button
               type="button"
@@ -537,6 +580,22 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({
               pvPresupuesto={pvPresupuesto}
               setPvPresupuesto={setPvPresupuesto}
               setPuntoVenta={setPuntoVenta}
+            />
+          )}
+
+          {activeTab === 'servidor' && ventasSync && (
+            <ConfigServidorTab
+              status={ventasSync.status}
+              connected={ventasSync.connected}
+              serverUser={ventasSync.serverUser}
+              serverRol={ventasSync.serverRol}
+              lastSyncAt={ventasSync.lastSyncAt}
+              lastError={ventasSync.lastError}
+              pendingDeletionsCount={ventasSync.pendingDeletionsCount}
+              hasPendingRestore={ventasSync.hasPendingRestore}
+              onConnect={ventasSync.onConnect}
+              onDisconnect={ventasSync.onDisconnect}
+              onSyncNow={ventasSync.onSyncNow}
             />
           )}
 

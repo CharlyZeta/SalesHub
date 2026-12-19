@@ -42,6 +42,10 @@ interface HeaderProps {
   onOpenEntregas?: () => void;
   entregasPendientesCount?: number;
   onOpenConfig: () => void;
+  /** Control explícito de acceso a Configuración (FEAT-ENTREGAS-003: BR-004, AC-007). */
+  canOpenConfig?: boolean;
+  /** Indicador de sincronización con el servidor en el encabezado (BR-006). */
+  ventasSyncIndicator?: React.ReactNode;
   onOpenLogs?: () => void;
   onLockApp?: () => void;
   currentRole?: UserRole;
@@ -66,6 +70,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenEntregas,
   entregasPendientesCount = 0,
   onOpenConfig,
+  canOpenConfig: canOpenConfigProp,
+  ventasSyncIndicator,
   onOpenLogs,
   onLockApp,
   currentRole = 'OPERADOR' as UserRole,
@@ -75,6 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
 }) => {
   const { canAccess, canWrite } = usePermissions(currentRole);
+  const showConfigButton = canOpenConfigProp ?? canAccess('configuracion');
   return (
     <header className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors duration-200">
       <div className="max-w-[1920px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -234,8 +241,11 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {/* Server Sales Sync Indicator (FEAT-ENTREGAS-003: BR-006) */}
+          {ventasSyncIndicator}
+
           {/* System Settings (Channels & Payment Methods) */}
-          {canAccess('configuracion') && (
+          {showConfigButton && (
             <button
               id="btn-configuracion"
               onClick={onOpenConfig}

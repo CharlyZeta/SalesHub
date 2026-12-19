@@ -28,6 +28,8 @@ export function getRolePermissions(): RolePermissions {
   const operadorPermissions = {
     ...defaultOperador,
     ...(stored?.OPERADOR || {}),
+    // BR-004 / AC-007 (FEAT-ENTREGAS-003): OPERADOR nunca accede a Configuración.
+    configuracion: 'none' as PermissionLevel,
   };
 
   const adminPermissions = {
@@ -46,9 +48,13 @@ export function getRolePermissions(): RolePermissions {
  */
 export function saveRolePermissions(permissions: RolePermissions): void {
   try {
-    // Asegurar que ADMIN nunca pierda full
+    // Asegurar que ADMIN nunca pierda full y que OPERADOR nunca acceda a Configuración (BR-004).
     const safePermissions: RolePermissions = {
       ...permissions,
+      OPERADOR: {
+        ...(permissions.OPERADOR || {}),
+        configuracion: 'none',
+      },
       ADMIN: getDefaultAdminPermissions(),
     };
     if (typeof localStorage !== 'undefined') {
@@ -68,6 +74,11 @@ export function saveRolePermissions(permissions: RolePermissions): void {
 export function resolveUserPermission(role: UserRole, toolId: string): PermissionLevel {
   if (role === 'ADMIN') {
     return 'full';
+  }
+
+  // BR-004 / AC-007 (FEAT-ENTREGAS-003): restricción fija independiente de la matriz guardada.
+  if (toolId === 'configuracion') {
+    return 'none';
   }
 
   const permissions = getRolePermissions();

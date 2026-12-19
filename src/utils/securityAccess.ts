@@ -19,6 +19,19 @@ export function canManageSecurity(role: UserRole | undefined, seguridadHabilitad
   return role === 'ADMIN';
 }
 
+/**
+ * Decide si el usuario activo puede abrir Configuración (FEAT-ENTREGAS-003: BR-004, AC-007).
+ *
+ * - Con la seguridad local DESACTIVADA: quien use la app puede abrir Configuración
+ *   y gestionar la conexión con el servidor.
+ * - Con la seguridad local ACTIVADA: solo un ADMIN local puede abrir Configuración;
+ *   un OPERADOR local NUNCA puede entrar, cualquiera sea la matriz de permisos.
+ */
+export function canOpenConfig(currentRole: UserRole | undefined, seguridadHabilitada: boolean): boolean {
+  if (!seguridadHabilitada) return true;
+  return currentRole === 'ADMIN';
+}
+
 export interface AdminCredencialInput {
   /** true si la contraseña sigue siendo la predeterminada del sistema. */
   passwordEsDefault: boolean;

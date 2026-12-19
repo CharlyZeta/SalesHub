@@ -396,7 +396,8 @@ const SaleFormModalInner: React.FC<SaleFormModalProps> = ({
       const finalClienteId = clienteId.trim() || `CLI-${Math.floor(1000 + Math.random() * 9000)}`;
 
       const candidateSale: Sale = {
-        id: existingSale ? existingSale.id : generateSaleId(existingSaleIds),
+        uid: existingSale?.uid,
+        id: existingSale?.id ? existingSale.id : generateSaleId(existingSaleIds),
         fecha,
         clienteId: finalClienteId,
         clienteNombre: normalizePersonName(clienteNombre) || 'Cliente Sin Nombre',

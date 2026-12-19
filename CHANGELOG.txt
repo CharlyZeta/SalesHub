@@ -6,7 +6,18 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Próximo cambio: `FEAT-ENTREGAS-003`.)_
+_(Serie `FEAT-ENTREGAS` completa. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+
+## [0.0.37] - 2026-12-19
+
+### feat
+- **FEAT-ENTREGAS-003 (cierre de serie `FEAT-ENTREGAS`):** conexión automática de la app principal con el servidor de entregas (`ventasSyncService.ts`, `useVentasSync.ts`) en el mismo origen, sin guardar nunca la contraseña y manteniendo el trabajo local ante cualquier fallo.
+- **Sincronización en tandas, `uid` y lápidas de borrado:** asignación de `uid` único no reutilizable por venta sin alterar `V-AAAA-NNNNN`, sincronización automática en tandas (`PUT /api/ventas/sync`) al abrir y en cada guardado (alta, edición, pagos, remitos, borrado, importación, restauración), reintento al reconectar, cola persistente de borrados `{ uid, deleted: true }` que se conserva al desconectar (ignorando borrados previos a la primera conexión), y cierre único con `POST /api/ventas/restaurar` tras subir todas las tandas. En copias antiguas sin `uid`, empareja primero por `id` con las ventas locales actuales para conservar `estadoEntrega` y `observaciones` en el servidor y avisa antes de confirmar.
+- **Indicador de sincronización y reingreso fuera de Configuración:** nuevo `VentasSyncIndicator` en el encabezado con los 5 estados (`sin conectar`, `sincronizando`, `al día`, `pendiente`, `requiere ingreso`), aviso de motivo y reintento en fallo, y modal de reingreso de clave del servidor accesible para cualquier usuario local (incluido `OPERADOR`) sin abrir Configuración.
+- **Configuración exclusiva y pestaña Servidor:** nueva pestaña `ConfigServidorTab` (solo en Configuración) para conectar/desconectar rechazando cuentas `REPARTO`; restricción fija (`canOpenConfig` + `permissionService`) que impide a un `OPERADOR` local entrar en Configuración cualquiera sea la matriz de permisos.
+
+### test
+- **Suite `FEAT-ENTREGAS-003`:** 16 tests dedicados (`src/__tests__/featEntregas003.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-007`, `AC-001..AC-008`) contra servidor real y renderizado UI (total: 35 suites / 427 tests).
 
 ## [0.0.36] - 2026-12-18
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
 import { ServerSessionBanner } from './components/ServerSessionBanner';
+import { VentasSyncIndicator } from './components/VentasSyncIndicator';
 import { KpiSummary } from './components/KpiSummary';
 import { SpreadsheetGrid } from './components/SpreadsheetGrid';
 import { AuthModal } from './components/AuthModal';
@@ -72,10 +73,13 @@ import { useCatalogState } from './hooks/useCatalogState';
 import { useSecurityRole } from './hooks/useSecurityRole';
 import { useWooCommerceSync } from './hooks/useWooCommerceSync';
 import { useSalesState } from './hooks/useSalesState';
+import { useVentasSync } from './hooks/useVentasSync';
 import { useSalePaymentActions } from './hooks/useSalePaymentActions';
 import { getVentasPendientes } from './utils/cobrosPendientes';
 import { usePermissions } from './hooks/usePermissions';
 import { getActiveSessionUser } from './services/userService';
+import { canOpenConfig } from './utils/securityAccess';
+import { describeServerRestoreNotice, prepareRestoredSalesWithUids } from './services/ventasSyncService';
 import {
   anularRemito,
   emitirRemito,
@@ -196,6 +200,14 @@ export default function App() {
     }
   };
 
+  const ventasSyncActionsRef = useRef<{
+    notifySalesChanged: (nextSales: Sale[]) => void;
+    notifySaleDeleted: (deletedSale: Sale, nextSales: Sale[]) => void;
+  }>({
+    notifySalesChanged: () => undefined,
+    notifySaleDeleted: () => undefined,
+  });
+
   const {
     sales,
     setSales,
@@ -218,7 +230,29 @@ export default function App() {
     setCustomers,
     setBudgets,
     onAfterOperation: checkAutoBackupAfterOp,
+    onSalesMutated: (nextSales) => ventasSyncActionsRef.current.notifySalesChanged(nextSales),
+    onSaleDeleted: (deletedSale, nextSales) => ventasSyncActionsRef.current.notifySaleDeleted(deletedSale, nextSales),
   });
+
+  // FEAT-ENTREGAS-003: sincronización automática de ventas con el servidor (no bloqueante).
+  const [syncErrorNotice, setSyncErrorNotice] = useState<string | null>(null);
+  const ventasSync = useVentasSync({
+    sales,
+    setSales,
+    onSyncError: (error) => setSyncErrorNotice(error),
+  });
+  useEffect(() => {
+    ventasSyncActionsRef.current = {
+      notifySalesChanged: ventasSync.notifySalesChanged,
+      notifySaleDeleted: ventasSync.notifySaleDeleted,
+    };
+  }, [ventasSync.notifySalesChanged, ventasSync.notifySaleDeleted]);
+
+  useEffect(() => {
+    if (ventasSync.status === 'al día' || ventasSync.status === 'sin conectar') {
+      setSyncErrorNotice(null);
+    }
+  }, [ventasSync.status]);
 
   // Modals visibility state
   const [isSaleModalOpen, setIsSaleModalOpen] = useState(false);
@@ -238,6 +272,13 @@ export default function App() {
   const [isWooCommerceOpen, setIsWooCommerceOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const puedeAbrirConfig = canOpenConfig(currentRole, Boolean(config.seguridad?.seguridadHabilitada));
+
+  useEffect(() => {
+    if (!puedeAbrirConfig && isConfigOpen) {
+      setIsConfigOpen(false);
+    }
+  }, [puedeAbrirConfig, isConfigOpen]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [isLogsOpen, setIsLogsOpen] = useState(false);
   const [isEncargosOpen, setIsEncargosOpen] = useState(false);
@@ -404,7 +445,9 @@ export default function App() {
     const usuario = getActiveSessionUser()?.username ?? 'sistema';
     const numero = siguienteNumero(sales, config.ultimoNumeroRemito);
     const nueva = emitirRemito(sale, items, nota, usuario, new Date(), numero);
-    setSales((prev) => prev.map((s) => (s.id === sale.id ? nueva : s)));
+    const updatedSales = sales.map((s) => (s.id === sale.id ? nueva : s));
+    setSales(updatedSales);
+    ventasSync.notifySalesChanged(updatedSales);
     setConfig((current) => ({ ...current, ultimoNumeroRemito: Math.max(current.ultimoNumeroRemito ?? 0, numero) }));
     const remito = nueva.remitos![nueva.remitos!.length - 1];
     addSystemLog('INFO', 'Remitos', `Remito ${remito.numero} emitido en venta #${sale.id} por ${usuario}`);
@@ -423,7 +466,9 @@ export default function App() {
     const usuario = getActiveSessionUser()?.username ?? 'sistema';
     try {
       const nueva = anularRemito(sale, remitoId, motivo, usuario);
-      setSales((prev) => prev.map((s) => (s.id === sale.id ? nueva : s)));
+      const updatedSales = sales.map((s) => (s.id === sale.id ? nueva : s));
+      setSales(updatedSales);
+      ventasSync.notifySalesChanged(updatedSales);
       addSystemLog('WARN', 'Remitos', `Remito anulado en venta #${sale.id} por ${usuario}: ${motivo}`);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'No se pudo anular el remito.');
@@ -431,7 +476,11 @@ export default function App() {
   };
 
   const handleRestoreState = (restoredState: RestorableAppState) => {
-    const restored = persistRestoredBackup(restoredState);
+    const prepared = prepareRestoredSalesWithUids(restoredState.sales, sales);
+    const restored = persistRestoredBackup({
+      ...restoredState,
+      sales: prepared.sales,
+    });
     setSales(restored.sales);
     setCatalog(restored.catalog);
     setBudgets(restored.budgets);
@@ -439,6 +488,8 @@ export default function App() {
     setConfig(restored.config);
     setWooConfig(restored.wooConfig);
     if (restored.backupVersion === 2) notifyEncargosChanged();
+
+    ventasSync.notifySalesRestored(restored.sales);
 
     setShowRecoveryBanner(false);
     setAvailableBackup(null);
@@ -455,10 +506,15 @@ export default function App() {
     if (availableBackup) {
       try {
         const restoredState = await restoreBackup(availableBackup);
-        if (!confirm(`¿Restaurar la copia "${availableBackup.filename}"?\n\n${backupRestoreWarning(restoredState)}`)) {
+        const prepared = prepareRestoredSalesWithUids(restoredState.sales, sales);
+        const serverNotice = describeServerRestoreNotice(prepared, ventasSync.state.connected);
+        const warningText = serverNotice
+          ? `${backupRestoreWarning(restoredState)}\n\n${serverNotice}`
+          : backupRestoreWarning(restoredState);
+        if (!confirm(`¿Restaurar la copia "${availableBackup.filename}"?\n\n${warningText}`)) {
           return;
         }
-        handleRestoreState(restoredState);
+        handleRestoreState({ ...restoredState, sales: prepared.sales });
       } catch (error) {
         alert(`Error al restaurar copia: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -579,7 +635,24 @@ export default function App() {
         cobrosPendientesCount={cobrosPendientesCount}
         onOpenEntregas={() => setIsEntregasOpen(true)}
         entregasPendientesCount={entregasPendientesCount}
-        onOpenConfig={() => setIsConfigOpen(true)}
+        onOpenConfig={() => {
+          if (puedeAbrirConfig) setIsConfigOpen(true);
+        }}
+        canOpenConfig={puedeAbrirConfig}
+        ventasSyncIndicator={
+          <VentasSyncIndicator
+            status={ventasSync.status}
+            connected={ventasSync.state.connected}
+            serverUser={ventasSync.state.serverUser}
+            serverRol={ventasSync.state.serverRol}
+            lastSyncAt={ventasSync.state.lastSyncAt}
+            lastError={ventasSync.state.lastError}
+            pendingDeletionsCount={ventasSync.state.pendingDeletions.length}
+            hasPendingRestore={ventasSync.state.pendingRestoreUids !== null}
+            onSyncNow={() => ventasSync.triggerSync()}
+            onReenter={ventasSync.reenter}
+          />
+        }
         onOpenLogs={() => setIsLogsOpen(true)}
         onLockApp={handleLockApp}
         currentRole={currentRole}
@@ -590,6 +663,41 @@ export default function App() {
 
       {/* Server Session / Connection Pause Banner (FEAT-ENTREGAS-004) */}
       <ServerSessionBanner />
+
+      {/* Ventas Sync Error Notice (FEAT-ENTREGAS-003: AF-01, AC-005 — no bloqueante) */}
+      {syncErrorNotice && ventasSync.status === 'pendiente' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-100 border-b border-amber-300 dark:border-amber-800 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm" aria-hidden="true">
+              ⚠️
+            </span>
+            <span className="leading-snug">
+              <strong>No se pudieron sincronizar las ventas con el servidor.</strong> Motivo:{' '}
+              <span>{syncErrorNotice}</span>. Los cambios quedaron guardados en local y se reintentarán automáticamente.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void ventasSync.triggerSync()}
+              className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-bold px-3 py-1 rounded transition-colors cursor-pointer"
+            >
+              Reintentar ahora
+            </button>
+            <button
+              type="button"
+              onClick={() => setSyncErrorNotice(null)}
+              className="font-bold px-2 py-1 opacity-80 hover:opacity-100 cursor-pointer"
+            >
+              Ocultar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Recovery Banner */}
       {showRecoveryBanner && availableBackup && (
@@ -796,7 +904,7 @@ export default function App() {
         </React.Suspense>
       )}
 
-      {isConfigOpen && (
+      {isConfigOpen && puedeAbrirConfig && (
         <React.Suspense fallback={<ModalFallback />}>
           <ConfigModal
             isOpen={isConfigOpen}
@@ -806,6 +914,19 @@ export default function App() {
             onOpenImport={() => setIsImportOpen(true)}
             onRestoreBackup={handleRestoreState}
             currentRole={currentRole}
+            ventasSync={{
+              status: ventasSync.status,
+              connected: ventasSync.state.connected,
+              serverUser: ventasSync.state.serverUser,
+              serverRol: ventasSync.state.serverRol,
+              lastSyncAt: ventasSync.state.lastSyncAt,
+              lastError: ventasSync.state.lastError,
+              pendingDeletionsCount: ventasSync.state.pendingDeletions.length,
+              hasPendingRestore: ventasSync.state.pendingRestoreUids !== null,
+              onConnect: ventasSync.connect,
+              onDisconnect: ventasSync.disconnect,
+              onSyncNow: () => ventasSync.triggerSync(),
+            }}
             fullAppState={{
               sales,
               catalog,

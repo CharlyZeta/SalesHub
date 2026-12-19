@@ -6,12 +6,15 @@ import { getCurrentMonthISO, generateSaleId, normalizePersonName, DEFAULT_PROVIN
 import { addSystemLog } from '../utils/logger';
 import { fetchAndreaniTrackingsBulk } from '../utils/andreaniSyncService';
 import { puedeEliminar, validarEdicionVenta } from '../utils/remitosParciales';
+import { generateSaleUid } from '../services/ventasSyncService';
 
 export interface UseSalesStateProps {
   config: AppConfig;
   setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
   setBudgets: React.Dispatch<React.SetStateAction<Budget[]>>;
   onAfterOperation?: (updatedSales: Sale[]) => void;
+  onSalesMutated?: (updatedSales: Sale[]) => void;
+  onSaleDeleted?: (deletedSale: Sale, updatedSales: Sale[]) => void;
 }
 
 export interface UseSalesStateReturn {
@@ -38,6 +41,8 @@ export function useSalesState({
   setCustomers,
   setBudgets,
   onAfterOperation,
+  onSalesMutated,
+  onSaleDeleted,
 }: UseSalesStateProps): UseSalesStateReturn {
   const [sales, setSales] = useState<Sale[]>(() => {
     const saved = localStorage.getItem('app_sales_v1');
@@ -69,20 +74,25 @@ export function useSalesState({
         return;
       }
     }
+    const existingInList = sales.find((s) => s.id === saleToSave.id);
+    const saleWithUid: Sale = {
+      ...saleToSave,
+      uid: existingInList?.uid?.trim() || editingSale?.uid?.trim() || saleToSave.uid?.trim() || generateSaleUid(),
+    };
     let updatedSales: Sale[] = [];
-    if (editingSale) {
-      updatedSales = sales.map((s) => (s.id === saleToSave.id ? saleToSave : s));
+    if (editingSale && existingInList) {
+      updatedSales = sales.map((s) => (s.id === saleWithUid.id ? saleWithUid : s));
       setSales(updatedSales);
-      addSystemLog('SALE', 'Ventas', `Venta #${saleToSave.id} actualizada`, {
-        cliente: saleToSave.clienteNombre,
-        total: saleToSave.montoTotal,
+      addSystemLog('SALE', 'Ventas', `Venta #${saleWithUid.id} actualizada`, {
+        cliente: saleWithUid.clienteNombre,
+        total: saleWithUid.montoTotal,
       });
     } else {
-      updatedSales = [saleToSave, ...sales];
+      updatedSales = [saleWithUid, ...sales];
       setSales(updatedSales);
-      addSystemLog('SALE', 'Ventas', `Nueva venta registrada #${saleToSave.id}`, {
-        cliente: saleToSave.clienteNombre,
-        total: saleToSave.montoTotal,
+      addSystemLog('SALE', 'Ventas', `Nueva venta registrada #${saleWithUid.id}`, {
+        cliente: saleWithUid.clienteNombre,
+        total: saleWithUid.montoTotal,
       });
     }
 
@@ -111,6 +121,7 @@ export function useSalesState({
     });
 
     setEditingSale(null);
+    onSalesMutated?.(updatedSales);
     if (onAfterOperation) {
       onAfterOperation(updatedSales);
     }
@@ -124,28 +135,42 @@ export function useSalesState({
       alert(`Venta #${saleId}: ${eliminable.error}`);
       return;
     }
-    setSales((prev) => prev.filter((s) => s.id !== saleId));
+    const updatedSales = sales.filter((s) => s.id !== saleId);
+    setSales(updatedSales);
     addSystemLog('WARN', 'Ventas', `Venta eliminada #${saleId}`);
+    if (objetivo) {
+      onSaleDeleted?.(objetivo, updatedSales);
+    }
   };
 
   const handleUpdateInlineSale = (saleId: string, updatedFields: Partial<Sale>) => {
-    setSales((prev) =>
-      prev.map((s) => {
-        if (s.id === saleId) {
-          return { ...s, ...updatedFields };
-        }
-        return s;
-      })
-    );
+    const updatedSales = sales.map((s) => {
+      if (s.id === saleId) {
+        return {
+          ...s,
+          ...updatedFields,
+          uid: s.uid?.trim() || updatedFields.uid?.trim() || generateSaleUid(),
+        };
+      }
+      return s;
+    });
+    setSales(updatedSales);
+    onSalesMutated?.(updatedSales);
   };
 
   const handleImportSales = (importedSales: Sale[]) => {
-    setSales((prev) => [...importedSales, ...prev]);
+    const normalizedImported = importedSales.map((s) =>
+      typeof s.uid === 'string' && s.uid.trim() !== '' ? s : { ...s, uid: generateSaleUid() }
+    );
+    const updatedSales = [...normalizedImported, ...sales];
+    setSales(updatedSales);
+    onSalesMutated?.(updatedSales);
   };
 
   const handleConvertBudgetToSale = (budget: Budget) => {
     const newSaleId = generateSaleId(sales.map((s) => s.id));
     const newSale: Sale = {
+      uid: generateSaleUid(),
       id: newSaleId,
       fecha: budget.fechaEmision || new Date().toISOString().split('T')[0],
       clienteId: budget.clienteId || `CLI-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -191,6 +216,7 @@ export function useSalesState({
       montoTotal: budget.importeTotal,
     });
 
+    onSalesMutated?.(updatedSales);
     if (onAfterOperation) {
       onAfterOperation(updatedSales);
     }
@@ -208,21 +234,25 @@ export function useSalesState({
           }
         });
 
-        setSales((prev) =>
-          prev.map((sale) => {
-            const trackNum = sale.numeroSeguimiento?.trim();
-            if (trackNum && trackingMap.has(trackNum)) {
-              const info = trackingMap.get(trackNum)!;
-              return {
-                ...sale,
-                andreaniStatus: info.tracking_status || info.status,
-                andreaniLastCheck: info.updated_at || new Date().toISOString(),
-                estadoEnvio: info.canonical_status,
-              };
-            }
-            return sale;
-          })
-        );
+        let anyChanged = false;
+        const updatedSales = sales.map((sale) => {
+          const trackNum = sale.numeroSeguimiento?.trim();
+          if (trackNum && trackingMap.has(trackNum)) {
+            const info = trackingMap.get(trackNum)!;
+            anyChanged = true;
+            return {
+              ...sale,
+              andreaniStatus: info.tracking_status || info.status,
+              andreaniLastCheck: info.updated_at || new Date().toISOString(),
+              estadoEnvio: info.canonical_status,
+            };
+          }
+          return sale;
+        });
+        setSales(updatedSales);
+        if (anyChanged) {
+          onSalesMutated?.(updatedSales);
+        }
         if (force) {
           addSystemLog('INFO', 'Andreani', `Sincronizados ${data.length} envíos con éxito`);
         }

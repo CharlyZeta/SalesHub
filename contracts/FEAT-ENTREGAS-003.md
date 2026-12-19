@@ -1,8 +1,12 @@
 # CONTRACT: Conexión de la app principal con el servidor
 # ID: FEAT-ENTREGAS-003
-# Status: DRAFT
-# Mode: GATE
+# Status: RESOLVED
+# Mode: LOOP
 # Gate-Mode: STRICT
+# Approved-By: Gerardo Maidana <gerardomaidana@outlook.com>
+# Approved-At: 2026-12-19T13:11:04.435Z
+# Approved-Hash: db54ada5c338
+# Approved-Hash-Format: 2
 
 ## Depends On
 - FEAT-ENTREGAS-001
@@ -32,7 +36,7 @@ Conectar la app principal con el servidor para que las ventas del operador llegu
 - AF-01: la sincronización falla -> la app sigue funcionando en local, muestra el motivo, el indicador muestra "pendiente" y se reintenta al volver la conexión, en el próximo guardado o al abrir.
 - AF-02: credenciales rechazadas o cuenta del servidor con rol REPARTO -> la app no queda conectada y sigue funcionando en local.
 - AF-03: la sesión venció -> el indicador muestra "requiere ingreso" y cualquier usuario local puede reingresar la clave del servidor desde el indicador del encabezado, sin entrar en Configuración.
-- AF-04: el usuario restaura un backup -> la app avisa, sube las ventas de la copia en tandas por el sync normal y al final envía una vez `POST /api/ventas/restaurar {uids:[...]}`; sin conexión o con corte antes de ese envío queda pendiente, no cambia ningún borrado y se reintenta, sin mostrar "al día" hasta completarse.
+- AF-04: el usuario restaura un backup -> la app avisa, si la copia es anterior a `uid` empareja primero por `id` con las ventas locales actuales para conservar sus `uid` (asignando `uid` nuevo solo a las que no existan, con aviso previo al confirmar), sube las ventas de la copia en tandas por el sync normal y al final envía una vez `POST /api/ventas/restaurar {uids:[...]}`; sin conexión o con corte antes de ese envío queda pendiente, no cambia ningún borrado y se reintenta, sin mostrar "al día" hasta completarse.
 - AF-05: un ADMIN local usa el botón desconectar (solo un ADMIN local puede reconectar después) -> el indicador muestra "sin conectar", la cola de borrados se conserva y los borrados hechos desconectado se envían al reconectar.
 
 ## Business Rules
@@ -67,7 +71,7 @@ Conectar la app principal con el servidor para que las ventas del operador llegu
 - Sincronización automática al abrir y al guardar, en tandas; si falla se muestra el motivo. Reintentos al volver la conexión, en el próximo guardado o al abrir.
 - Tras recuperarse el servidor de un archivo dañado, la app vuelve a subir todas las ventas en la próxima sincronización.
 - Los borrados quedan en cola hasta enviarse. La cola se conserva al desconectar y los borrados hechos desconectado se envían al reconectar. Los anteriores a la primera conexión no se envían.
-- Restaurar un backup: la app avisa, sube las ventas de la copia en tandas por el sync normal y al final envía una vez `POST /api/ventas/restaurar {uids:[...]}` (ver FEAT-ENTREGAS-001). Si se corta antes, ningún borrado cambia y la app reintenta.
+- Restaurar un backup: la app avisa, sube las ventas de la copia en tandas por el sync normal y al final envía una vez `POST /api/ventas/restaurar {uids:[...]}` (ver FEAT-ENTREGAS-001). Si la copia es anterior a la asignación de `uid` (ventas sin `uid`), empareja por `id` (`V-AAAA-NNNNN`) con las ventas locales actuales para reutilizar su `uid` y conservar `estadoEntrega` y `observaciones` en el servidor, asigna `uid` nuevo solo a las ventas que no existan localmente y avisa antes de confirmar. Si se corta antes, ningún borrado cambia y la app reintenta.
 - Indicador en el encabezado: sin conectar, sincronizando, al día, pendiente, requiere ingreso.
 - Hay un botón para desconectar.
 - Las entregas no vuelven a la app principal: fuera de alcance.
@@ -100,7 +104,31 @@ Conectar la app principal con el servidor para que las ventas del operador llegu
 - [x] BR-004 (acceso a Configuración y reingreso). Resuelta por el humano en el chat (2026-12-04): el OPERADOR local no puede entrar en Configuración; configurar y desconectar quedan solo allí; el reingreso por sesión vencida queda fuera.
 
 - [x] AF-04 (mecanismo de restauración). Resuelta por el humano en el chat (2026-12-12): sync normal en tandas y al final `POST /api/ventas/restaurar {uids:[...]}`.
-- [ ] AF-04: falta definir qué pasa al restaurar una copia anterior a la asignación de `uid`. Si la app asigna `uid` nuevos, el servidor eliminaría las ventas actuales y crearía otras sin su `estadoEntrega` ni `observaciones`.
+- [x] AF-04 (copia antigua sin `uid`). Resuelta por el humano en el chat (2026-12-19): al restaurar una copia anterior a la asignación de `uid`, emparejar por `id` (`V-AAAA-NNNNN`) con las ventas locales actuales para conservar su `uid` (y así mantener `estadoEntrega` y `observaciones` en el servidor); asignar `uid` nuevo solo a las que no existan en local y avisar antes de confirmar.
 
 ## Completion Map
-# (generado por el Loop al transicionar a Mode: LOOP)
+# [item-id]|[layer]|[test-id]|[agente]|[status]
+# Main Flow | functional | functional-tests:FEAT-ENTREGAS-003-main | tester | ✅
+# Main Flow | static | static-analysis:FEAT-ENTREGAS-003-main | verifier | ✅
+# Main Flow | security | security-scan:FEAT-ENTREGAS-003-main | verifier | ✅
+# Main Flow | arch | arch-guard:FEAT-ENTREGAS-003-main | verifier | ✅
+# AF-01 | functional | unit-test:FEAT-ENTREGAS-003-af01 | tester | ✅
+# AF-02 | functional | unit-test:FEAT-ENTREGAS-003-af02 | tester | ✅
+# AF-03 | functional | unit-test:FEAT-ENTREGAS-003-af03 | tester | ✅
+# AF-04 | functional | unit-test:FEAT-ENTREGAS-003-af04 | tester | ✅
+# AF-05 | functional | unit-test:FEAT-ENTREGAS-003-af05 | tester | ✅
+# BR-001 | functional | unit-test:FEAT-ENTREGAS-003-br001 | tester | ✅
+# BR-002 | functional | unit-test:FEAT-ENTREGAS-003-br002 | tester | ✅
+# BR-003 | functional | unit-test:FEAT-ENTREGAS-003-br003 | tester | ✅
+# BR-004 | functional | unit-test:FEAT-ENTREGAS-003-br004 | tester | ✅
+# BR-005 | functional | unit-test:FEAT-ENTREGAS-003-br005 | tester | ✅
+# BR-006 | functional | unit-test:FEAT-ENTREGAS-003-br006 | tester | ✅
+# BR-007 | functional | unit-test:FEAT-ENTREGAS-003-br007 | tester | ✅
+# AC-001 | functional | assertion:FEAT-ENTREGAS-003-ac001 | tester | ✅
+# AC-002 | functional | assertion:FEAT-ENTREGAS-003-ac002 | tester | ✅
+# AC-003 | functional | assertion:FEAT-ENTREGAS-003-ac003 | tester | ✅
+# AC-004 | functional | assertion:FEAT-ENTREGAS-003-ac004 | tester | ✅
+# AC-005 | functional | assertion:FEAT-ENTREGAS-003-ac005 | tester | ✅
+# AC-006 | functional | assertion:FEAT-ENTREGAS-003-ac006 | tester | ✅
+# AC-007 | functional | assertion:FEAT-ENTREGAS-003-ac007 | tester | ✅
+# AC-008 | functional | assertion:FEAT-ENTREGAS-003-ac008 | tester | ✅

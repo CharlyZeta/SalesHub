@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, RotateCcw, Check, Info } from 'lucide-react';
+import { ShieldCheck, RotateCcw, Check, Info, Lock } from 'lucide-react';
 import { PermissionLevel, RolePermissions } from '../../types';
 import { TOOL_REGISTRY, getDefaultOperadorPermissions } from '../../config/toolRegistry';
 import { getRolePermissions, saveRolePermissions } from '../../services/permissionService';
@@ -14,6 +14,8 @@ export const ConfigPermissionsTab: React.FC = () => {
   }, []);
 
   const handleLevelChange = (toolId: string, level: PermissionLevel) => {
+    // BR-004 / AC-007 (FEAT-ENTREGAS-003): Configuración es fija en 'none' para OPERADOR.
+    if (toolId === 'configuracion') return;
     setPermissions((prev) => ({
       ...prev,
       OPERADOR: {
@@ -131,7 +133,10 @@ export const ConfigPermissionsTab: React.FC = () => {
               <div className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
                 {tools.map((tool) => {
                   const Icon = tool.icon;
-                  const currentLevel = permissions.OPERADOR?.[tool.id] || tool.defaultOperador;
+                  const isLockedConfig = tool.id === 'configuracion';
+                  const currentLevel = isLockedConfig
+                    ? 'none'
+                    : permissions.OPERADOR?.[tool.id] || tool.defaultOperador;
 
                   return (
                     <div
@@ -149,6 +154,12 @@ export const ConfigPermissionsTab: React.FC = () => {
                             <span className="font-mono text-[10px] text-slate-400">({tool.id})</span>
                           </div>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{tool.descripcion}</p>
+                          {isLockedConfig && (
+                            <p className="text-[10px] text-rose-700 dark:text-rose-300 mt-1 flex items-center gap-1 font-medium">
+                              <Lock className="w-3 h-3 shrink-0" />
+                              <span>Restricción fija: el rol OPERADOR nunca puede acceder a Configuración.</span>
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -159,48 +170,58 @@ export const ConfigPermissionsTab: React.FC = () => {
                           <span className="block text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
                             Rol Operador:
                           </span>
-                          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-800 text-xs">
-                            {/* None */}
-                            <button
-                              type="button"
-                              onClick={() => handleLevelChange(tool.id, 'none')}
-                              className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
-                                currentLevel === 'none'
-                                  ? 'bg-rose-600 text-white shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
-                              }`}
+                          {isLockedConfig ? (
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-100 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200 border border-rose-200 dark:border-rose-800 font-bold text-[11px] cursor-not-allowed select-none"
+                              title="Restricción fija: OPERADOR nunca accede a Configuración"
                             >
-                              Sin Acceso
-                            </button>
-
-                            {/* Read */}
-                            {tool.permiteSoloLectura ? (
+                              <Lock className="w-3 h-3" />
+                              <span>Sin Acceso (fijo)</span>
+                            </span>
+                          ) : (
+                            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-800 text-xs">
+                              {/* None */}
                               <button
                                 type="button"
-                                onClick={() => handleLevelChange(tool.id, 'read')}
+                                onClick={() => handleLevelChange(tool.id, 'none')}
                                 className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
-                                  currentLevel === 'read'
-                                    ? 'bg-amber-500 text-white shadow-2xs'
-                                    : 'text-slate-600 dark:text-slate-400 hover:text-amber-500'
+                                  currentLevel === 'none'
+                                    ? 'bg-rose-600 text-white shadow-2xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
                                 }`}
                               >
-                                Solo Lectura
+                                Sin Acceso
                               </button>
-                            ) : null}
 
-                            {/* Full */}
-                            <button
-                              type="button"
-                              onClick={() => handleLevelChange(tool.id, 'full')}
-                              className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
-                                currentLevel === 'full'
-                                  ? 'bg-emerald-600 text-white shadow-2xs'
-                                  : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
-                              }`}
-                            >
-                              Total
-                            </button>
-                          </div>
+                              {/* Read */}
+                              {tool.permiteSoloLectura ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleLevelChange(tool.id, 'read')}
+                                  className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
+                                    currentLevel === 'read'
+                                      ? 'bg-amber-500 text-white shadow-2xs'
+                                      : 'text-slate-600 dark:text-slate-400 hover:text-amber-500'
+                                  }`}
+                                >
+                                  Solo Lectura
+                                </button>
+                              ) : null}
+
+                              {/* Full */}
+                              <button
+                                type="button"
+                                onClick={() => handleLevelChange(tool.id, 'full')}
+                                className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
+                                  currentLevel === 'full'
+                                    ? 'bg-emerald-600 text-white shadow-2xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
+                                }`}
+                              >
+                                Total
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         {/* Admin Badge Inmutable */}

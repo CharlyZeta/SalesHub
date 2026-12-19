@@ -42,6 +42,7 @@ export interface ReenterServerSessionResult {
 
 type PauseListener = (state: ServerSessionPauseState) => void;
 type ResumeCallback = (info: ServerSessionResumeInfo) => void | Promise<void>;
+type LoginCallback = (user: ServerSessionUser) => void;
 
 const NOTICE_BY_REASON: Record<ServerPauseReason, string> = {
   session_expired:
@@ -67,6 +68,7 @@ function createInitialState(): ServerSessionPauseState {
 let currentState: ServerSessionPauseState = createInitialState();
 const stateListeners = new Set<PauseListener>();
 const resumeCallbacks = new Set<ResumeCallback>();
+const loginCallbacks = new Set<LoginCallback>();
 
 function emitState(nextState: ServerSessionPauseState): void {
   currentState = nextState;
@@ -199,6 +201,21 @@ export function onServerSessionResume(callback: ResumeCallback): () => void {
   };
 }
 
+export function onServerSessionLogin(callback: LoginCallback): () => void {
+  loginCallbacks.add(callback);
+  return () => {
+    loginCallbacks.delete(callback);
+  };
+}
+
+/**
+ * Notifica que una sesión válida en el servidor quedó activa desde otro flujo
+ * (ej. conexión o reingreso de ventasSyncService) para reanudar servicios pausados.
+ */
+export function notifyServerSessionActive(user: ServerSessionUser): void {
+  void resumeFromPause(user);
+}
+
 export async function verifyServerSession(fetchImpl: typeof fetch = fetch): Promise<VerifyServerSessionResult> {
   try {
     const res = await fetchImpl('/api/auth/me', {
@@ -252,6 +269,13 @@ export async function reenterServerSession(
     if (res.ok) {
       const user = parseSessionUser(data) ?? { usuario, rol: '' };
       await resumeFromPause(user);
+      for (const cb of loginCallbacks) {
+        try {
+          cb(user);
+        } catch (err) {
+          console.error('[serverSessionPause] Error en listener de login:', err);
+        }
+      }
       return { ok: true, status: res.status, user };
     }
 
@@ -287,6 +311,7 @@ export function resetServerSessionPauseForTests(): void {
   currentState = createInitialState();
   stateListeners.clear();
   resumeCallbacks.clear();
+  loginCallbacks.clear();
 }
 
 // Al recuperar conectividad del navegador, verifica si el servidor volvió y la sesión sigue vigente.
