@@ -6,7 +6,18 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Serie `FEAT-ENTREGAS` completa. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+_(Serie `FEAT-ENTREGAS` completa, incluyendo `005`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+
+## [0.0.38] - 2026-12-19
+
+### feat
+- **FEAT-ENTREGAS-005 (filtro por estado, exclusión de entregadas y envío híbrido a planta Andreani):**
+  - **Regla de reparto propio en servidor (`server-ventas.js`):** solo `"Transporte propio"` y `"Transporte propio a planta Andreani"` con `estadoEnvio === "Pendiente"` en SalesHub generan `estadoEntrega = "Pendiente"`; ventas ya cargadas como `"Entregado"` (u otro estado distinto de `"Pendiente"`) o con otros métodos de envío no generan entrega pendiente (incluyendo normalización al vuelo para registros legados en `data/ventas.json` sin `entregaActualizadaEn`, preservando siempre cualquier marca ya registrada por reparto).
+  - **Administración (`/vista-entregas`):** las ventas sin reparto muestran `"Entregado en local / sin reparto"` o `"Sin reparto"` en lugar del badge `"Pendiente"`, y se incorpora filtro accesible por estado de entrega (`Todos`, `Pendiente`, `Entregado`, `Rechazado/Cancelado`, `Sin entrega`) manteniendo el acumulado total del período y estado vacío con botón `"Ver todas"`.
+  - **Reparto (`/reparto`):** incluye ventas pendientes o marcadas hoy de `"Transporte propio"` y `"Transporte propio a planta Andreani"`, mostrando la etiqueta visual `"A planta Andreani"` tanto en tarjetas móviles como en la tabla de escritorio.
+
+### test
+- **Suite `FEAT-ENTREGAS-005`:** 21 tests dedicados (`src/__tests__/featEntregas005.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-007`, `AC-001..AC-008`) contra servidor real y renderizado UI (total: 36 suites / 448 tests).
 
 ## [0.0.37] - 2026-12-19
 

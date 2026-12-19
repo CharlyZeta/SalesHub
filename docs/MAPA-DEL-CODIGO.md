@@ -4,7 +4,7 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 103 archivos · 29.603 líneas.
+**Resumen:** 103 archivos · 29.767 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
@@ -15,7 +15,7 @@
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 3 | 984 |
 | `src/components/encargos/` | 2 | 1.222 |
-| `src/components/entregas/` | 4 | 2.053 |
+| `src/components/entregas/` | 4 | 2.217 |
 | `src/components/grid/` | 3 | 892 |
 | `src/components/payments/` | 5 | 931 |
 | `src/components/sales/` | 3 | 706 |
@@ -111,9 +111,9 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `EntregasAuthShell.tsx` | 263 | — | EntregasLoginView, EntregasAccessDeniedView, EntregasHeader, EntregasLoginViewProps, EntregasAccessDeniedViewProps, EntregasHeaderProps |
-| `entregasHelpers.ts` | 155 | — | DELIVERY_STATUS_OPTIONS, MAX_OBSERVACIONES_LENGTH, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute |
-| `RepartoView.tsx` | 1047 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
-| `VistaEntregasView.tsx` | 588 | — | VistaEntregasContent, VistaEntregasView, VistaEntregasContentProps |
+| `entregasHelpers.ts` | 227 | — | DELIVERY_STATUS_OPTIONS, DELIVERY_FILTER_OPTIONS, MAX_OBSERVACIONES_LENGTH, normalizeDeliveryText, isPlantaAndreaniMethod, isRepartoMethod, getVistaDeliveryBadge, filterVistaEntregasSales, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, VistaDeliveryBadge, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute, DeliveryStatusFilter |
+| `RepartoView.tsx` | 1063 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
+| `VistaEntregasView.tsx` | 664 | — | VistaEntregasContent, VistaEntregasView, VistaEntregasContentProps |
 
 ## `src/components/grid/`
 

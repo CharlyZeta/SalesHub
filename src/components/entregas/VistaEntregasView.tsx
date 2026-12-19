@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { AlertCircle, Calendar, ChevronLeft, ChevronRight, DollarSign, Package, Search, Truck, X } from 'lucide-react';
-import type { DeliveryStatus, Sale } from '../../types';
+import type { Sale } from '../../types';
 import { formatCurrency, formatDate, getCurrentMonthISO, getMonthYearLabel } from '../../utils/formatters';
 import {
   canAccessRoute,
@@ -12,7 +12,17 @@ import {
   logoutServer,
   type EntregasSessionUser,
 } from '../../services/entregasApi';
-import { calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, shiftMonthISO } from './entregasHelpers';
+import {
+  calculateMonthlyTotal,
+  DELIVERY_FILTER_OPTIONS,
+  filterVistaEntregasSales,
+  formatCustomerFullName,
+  formatDeliveryAddress,
+  getVistaDeliveryBadge,
+  shiftMonthISO,
+  type DeliveryStatusFilter,
+  type VistaDeliveryBadge,
+} from './entregasHelpers';
 import { EntregasAccessDeniedView, EntregasHeader, EntregasLoginView } from './EntregasAuthShell';
 
 export interface VistaEntregasContentProps {
@@ -22,6 +32,8 @@ export interface VistaEntregasContentProps {
   isSearchMode: boolean;
   loading: boolean;
   error: string | null;
+  statusFilter?: DeliveryStatusFilter;
+  onStatusFilterChange?: (filter: DeliveryStatusFilter) => void;
   onMonthChange: (monthIso: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -30,11 +42,14 @@ export interface VistaEntregasContentProps {
   onClearSearch: () => void;
 }
 
-function getDeliveryBadgeClass(status: DeliveryStatus | undefined): string {
-  if (status === 'Entregado') {
+function getDeliveryBadgeClass(badge: VistaDeliveryBadge): string {
+  if (badge.isNoDelivery) {
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  }
+  if (badge.category === 'Entregado') {
     return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   }
-  if (status === 'Rechazado/Cancelado') {
+  if (badge.category === 'Rechazado/Cancelado') {
     return 'bg-red-50 text-red-800 border-red-200';
   }
   return 'bg-amber-50 text-amber-800 border-amber-200';
@@ -52,6 +67,8 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
   isSearchMode,
   loading,
   error,
+  statusFilter,
+  onStatusFilterChange,
   onMonthChange,
   onPrevMonth,
   onNextMonth,
@@ -61,6 +78,8 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
 }) => {
   const monthInputId = useId();
   const searchInputId = useId();
+  const activeFilter: DeliveryStatusFilter = statusFilter ?? 'Todos';
+  const filteredSales = filterVistaEntregasSales(sales, activeFilter);
   const monthlyTotal = calculateMonthlyTotal(sales);
   const monthLabel = getMonthYearLabel(selectedMonth);
 
@@ -95,6 +114,7 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
               {isSearchMode
                 ? `Historial de cliente: "${searchQuery.trim()}" (${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'})`
                 : `${monthLabel} · ${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'}`}
+              {activeFilter !== 'Todos' && ` · Mostrando ${filteredSales.length} de ${sales.length}`}
             </p>
           </div>
           <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-700 shrink-0">
@@ -183,6 +203,36 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
         </form>
       </section>
 
+      {/* Filtro por estado de entrega (BR-006) */}
+      <section className="bg-white border border-slate-200 rounded-xl p-3 sm:px-4 shadow-xs flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Estado de entrega</span>
+        <div
+          role="group"
+          aria-label="Filtrar por estado de entrega"
+          data-testid="vista-entregas-status-filter"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {DELIVERY_FILTER_OPTIONS.map((option) => {
+            const isActive = activeFilter === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onStatusFilterChange?.(option)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {option}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {error && (
         <div
           role="alert"
@@ -212,12 +262,34 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
         </div>
       )}
 
-      {!loading && !error && sales.length > 0 && (
+      {!loading && !error && sales.length > 0 && filteredSales.length === 0 && (
+        <div
+          data-testid="vista-entregas-empty-filter"
+          className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3"
+        >
+          <p className="text-base font-semibold text-slate-700">
+            No hay ventas para el filtro &ldquo;{activeFilter}&rdquo;
+          </p>
+          <p className="text-xs text-slate-500">
+            El acumulado del período ({formatCurrency(monthlyTotal)}) se mantiene sobre las {sales.length}{' '}
+            {sales.length === 1 ? 'venta cargada' : 'ventas cargadas'}.
+          </p>
+          <button
+            type="button"
+            onClick={() => onStatusFilterChange?.('Todos')}
+            className="inline-flex items-center justify-center rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 transition-colors cursor-pointer"
+          >
+            Ver todas
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && filteredSales.length > 0 && (
         <>
           {/* Vista móvil (< 768px): tarjetas apiladas */}
           <div className="md:hidden space-y-3" data-testid="vista-entregas-cards">
-            {sales.map((sale) => {
-              const deliveryStatus: DeliveryStatus = sale.estadoEntrega ?? 'Pendiente';
+            {filteredSales.map((sale) => {
+              const deliveryBadge = getVistaDeliveryBadge(sale);
               const fullName = formatCustomerFullName(sale.clienteNombre, sale.clienteApellido);
               const address = formatDeliveryAddress(sale);
               return (
@@ -240,9 +312,9 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
                         {formatCurrency(sale.montoTotal)}
                       </p>
                       <span
-                        className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(deliveryStatus)}`}
+                        className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(deliveryBadge)}`}
                       >
-                        {deliveryStatus}
+                        {deliveryBadge.label}
                       </span>
                     </div>
                   </div>
@@ -342,8 +414,8 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sales.map((sale) => {
-                  const deliveryStatus: DeliveryStatus = sale.estadoEntrega ?? 'Pendiente';
+                {filteredSales.map((sale) => {
+                  const deliveryBadge = getVistaDeliveryBadge(sale);
                   const fullName = formatCustomerFullName(sale.clienteNombre, sale.clienteApellido);
                   const address = formatDeliveryAddress(sale);
                   return (
@@ -391,9 +463,9 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
                       </td>
                       <td className="py-3 px-3 max-w-[240px]">
                         <span
-                          className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(deliveryStatus)}`}
+                          className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(deliveryBadge)}`}
                         >
-                          {deliveryStatus}
+                          {deliveryBadge.label}
                         </span>
                         {sale.observaciones && (
                           <p className="text-slate-700 mt-1.5 break-words">{sale.observaciones}</p>
@@ -420,6 +492,7 @@ export const VistaEntregasView: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthISO());
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearchTerm, setActiveSearchTerm] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<DeliveryStatusFilter>('Todos');
   const [sales, setSales] = useState<Sale[]>([]);
   const [loadingSales, setLoadingSales] = useState(false);
   const [salesError, setSalesError] = useState<string | null>(null);
@@ -493,6 +566,7 @@ export const VistaEntregasView: React.FC = () => {
     setSales([]);
     setActiveSearchTerm(null);
     setSearchQuery('');
+    setStatusFilter('Todos');
     setSalesError(null);
     setLoginNotice(null);
   };
@@ -573,6 +647,8 @@ export const VistaEntregasView: React.FC = () => {
         isSearchMode={activeSearchTerm !== null}
         loading={loadingSales}
         error={salesError}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
         onMonthChange={handleMonthChange}
         onPrevMonth={handlePrevMonth}
         onNextMonth={handleNextMonth}

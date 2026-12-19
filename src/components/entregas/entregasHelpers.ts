@@ -5,7 +5,75 @@ export type EntryRoute = 'vista-entregas' | 'reparto' | 'app';
 
 export const DELIVERY_STATUS_OPTIONS: readonly DeliveryStatus[] = ['Pendiente', 'Entregado', 'Rechazado/Cancelado'];
 
+export type DeliveryStatusFilter = 'Todos' | 'Pendiente' | 'Entregado' | 'Rechazado/Cancelado' | 'Sin entrega';
+
+export const DELIVERY_FILTER_OPTIONS: readonly DeliveryStatusFilter[] = [
+  'Todos',
+  'Pendiente',
+  'Entregado',
+  'Rechazado/Cancelado',
+  'Sin entrega',
+];
+
+export interface VistaDeliveryBadge {
+  label: string;
+  category: Exclude<DeliveryStatusFilter, 'Todos'>;
+  isNoDelivery: boolean;
+}
+
 export const MAX_OBSERVACIONES_LENGTH = 1000;
+
+export function normalizeDeliveryText(value?: string | null): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function isPlantaAndreaniMethod(metodoEnvio?: string | null): boolean {
+  return normalizeDeliveryText(metodoEnvio) === 'transporte propio a planta andreani';
+}
+
+export function isRepartoMethod(metodoEnvio?: string | null): boolean {
+  const normalized = normalizeDeliveryText(metodoEnvio);
+  return normalized === 'transporte propio' || normalized === 'transporte propio a planta andreani';
+}
+
+export function getVistaDeliveryBadge(
+  sale: Pick<Sale, 'estadoEntrega' | 'estadoEnvio' | 'metodoEnvio'>
+): VistaDeliveryBadge {
+  if (
+    sale.estadoEntrega === 'Pendiente' ||
+    sale.estadoEntrega === 'Entregado' ||
+    sale.estadoEntrega === 'Rechazado/Cancelado'
+  ) {
+    return {
+      label: sale.estadoEntrega,
+      category: sale.estadoEntrega,
+      isNoDelivery: false,
+    };
+  }
+  if (normalizeDeliveryText(sale.estadoEnvio) === 'entregado') {
+    return {
+      label: 'Entregado en local / sin reparto',
+      category: 'Sin entrega',
+      isNoDelivery: true,
+    };
+  }
+  return {
+    label: 'Sin reparto',
+    category: 'Sin entrega',
+    isNoDelivery: true,
+  };
+}
+
+export function filterVistaEntregasSales(sales: Sale[], filter: DeliveryStatusFilter): Sale[] {
+  if (filter === 'Todos') {
+    return sales;
+  }
+  return sales.filter((sale) => getVistaDeliveryBadge(sale).category === filter);
+}
 
 export interface DeliveryAddressSource {
   envioDomicilioDiferente?: boolean;
@@ -40,6 +108,7 @@ export interface RepartoDisplayItem {
   direccionEntrega: string;
   productos: RepartoDisplayProduct[];
   metodoEnvio: string;
+  isPlantaAndreani: boolean;
   numeroSeguimiento: string;
   notas: string;
   metodoPago: string;
@@ -132,6 +201,8 @@ export function projectRepartoDisplayItem(sale: RepartoSale): RepartoDisplayItem
     cantidad: typeof product?.cantidad === 'number' && Number.isFinite(product.cantidad) ? product.cantidad : 1,
   }));
 
+  const metodoEnvio = String(sale.metodoEnvio ?? '').trim();
+
   return {
     uid: String(sale.uid ?? ''),
     id: String(sale.id ?? ''),
@@ -142,7 +213,8 @@ export function projectRepartoDisplayItem(sale: RepartoSale): RepartoDisplayItem
     clienteEmail: String(sale.clienteEmail ?? '').trim(),
     direccionEntrega: formatDeliveryAddress(sale),
     productos,
-    metodoEnvio: String(sale.metodoEnvio ?? '').trim(),
+    metodoEnvio,
+    isPlantaAndreani: isPlantaAndreaniMethod(metodoEnvio),
     numeroSeguimiento: String(sale.numeroSeguimiento ?? '').trim(),
     notas: String(sale.notas ?? '').trim(),
     metodoPago: String(sale.metodoPago ?? '').trim(),

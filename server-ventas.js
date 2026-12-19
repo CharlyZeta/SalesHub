@@ -105,6 +105,30 @@ const normalizar = (texto) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+const METODOS_REPARTO = new Set(['transporte propio', 'transporte propio a planta andreani']);
+
+const esMetodoReparto = (metodoEnvio) => METODOS_REPARTO.has(normalizar(metodoEnvio).trim());
+
+function estadoEnvioEsPendiente(estadoEnvio) {
+  if (estadoEnvio === undefined || estadoEnvio === null || String(estadoEnvio).trim() === '') {
+    return true;
+  }
+  return normalizar(estadoEnvio).trim() === 'pendiente';
+}
+
+const requiereRepartoPropio = (venta) =>
+  esMetodoReparto(venta?.metodoEnvio) && estadoEnvioEsPendiente(venta?.estadoEnvio);
+
+function normalizarEntregaParaLectura(venta) {
+  if (venta.entregaActualizadaEn) return venta;
+  if (!requiereRepartoPropio(venta)) {
+    const copia = { ...venta };
+    delete copia.estadoEntrega;
+    return copia;
+  }
+  return venta.estadoEntrega === undefined ? { ...venta, estadoEntrega: 'Pendiente' } : venta;
+}
+
 const formatoDiaBuenosAires = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Argentina/Buenos_Aires',
   year: 'numeric',
@@ -117,7 +141,7 @@ function diaBuenosAires(valor) {
   return Number.isNaN(fecha.getTime()) ? '' : formatoDiaBuenosAires.format(fecha);
 }
 
-/** Upsert de una venta recibida por sync (BR-001, BR-002, AF-05). */
+/** Upsert de una venta recibida por sync (FEAT-ENTREGAS-001 BR-001/BR-002/AF-05, FEAT-ENTREGAS-005 BR-001..BR-003). */
 function combinarVenta(guardada, recibida) {
   if (recibida.deleted === true) {
     return { ...(guardada ?? {}), uid: recibida.uid, deleted: true };
@@ -126,9 +150,14 @@ function combinarVenta(guardada, recibida) {
   delete venta.deleted;
   for (const campo of CAMPOS_ENTREGA) {
     delete venta[campo];
-    if (guardada && guardada[campo] !== undefined) venta[campo] = guardada[campo];
   }
-  venta.estadoEntrega ??= 'Pendiente';
+  if (guardada?.entregaActualizadaEn) {
+    for (const campo of CAMPOS_ENTREGA) {
+      if (guardada[campo] !== undefined) venta[campo] = guardada[campo];
+    }
+  } else if (requiereRepartoPropio(venta)) {
+    venta.estadoEntrega = 'Pendiente';
+  }
   // Los datos de una venta eliminada se guardan, pero el sync no la revive (BR-004).
   if (guardada?.deleted) venta.deleted = true;
   return venta;
@@ -139,21 +168,22 @@ const elegir = (origen, campos) =>
 
 function vistaReparto(venta) {
   const productos = Array.isArray(venta.productos) ? venta.productos : [];
-  return {
+  const proyectada = {
     ...elegir(venta, CAMPOS_REPARTO),
     productos: productos.map((p) => elegir(p, CAMPOS_PRODUCTO_REPARTO)),
   };
+  if (proyectada.estadoEntrega === undefined && requiereRepartoPropio(venta)) {
+    proyectada.estadoEntrega = 'Pendiente';
+  }
+  return proyectada;
 }
 
 function enListaReparto(venta, hoy) {
-  if (venta.deleted) return false;
-  if (
-    String(venta.metodoEnvio ?? '')
-      .trim()
-      .toLowerCase() !== 'transporte propio'
-  )
-    return false;
-  return venta.estadoEntrega === 'Pendiente' || diaBuenosAires(venta.entregaActualizadaEn) === hoy;
+  if (venta.deleted || !esMetodoReparto(venta.metodoEnvio)) return false;
+  if (venta.entregaActualizadaEn) {
+    return venta.estadoEntrega === 'Pendiente' || diaBuenosAires(venta.entregaActualizadaEn) === hoy;
+  }
+  return requiereRepartoPropio(venta);
 }
 
 /** Devuelve el predicado de la consulta, o lanza 400 si no hay exactamente un parámetro válido. */
@@ -510,11 +540,7 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     if (cruda === '/api/ventas' && metodo === 'GET') {
       const filtro = filtroConsulta(url.searchParams);
       const ventas = await leerVentas();
-      return responder(
-        res,
-        200,
-        ventas.filter((v) => !v.deleted && filtro(v))
-      );
+      return responder(res, 200, ventas.filter((v) => !v.deleted && filtro(v)).map(normalizarEntregaParaLectura));
     }
 
     if (cruda === '/api/reparto/ventas' && metodo === 'GET') {

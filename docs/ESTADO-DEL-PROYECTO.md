@@ -5,8 +5,8 @@ Pensado para retomar el trabajo en cualquier momento (o para que otra persona en
 el punto exacto en el que está el desarrollo).
 
 **Última actualización:** 2026-12-19
-**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`, `004`, `002` y `003` en `RESOLVED`, 427 tests en verde): la app principal ya sincroniza ventas, lápidas y restauraciones con el servidor de entregas en tandas, con indicador en cabecera, reingreso fuera de Configuración y bloqueo fijo de Configuración para `OPERADOR`. Siguen pendientes de tooling local (`graphify`, `check-sdd-version.mjs`) y deuda técnica priorizada en `docs/FIXES.md`.
-**Versión del proyecto:** 0.0.37
+**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`005` en `RESOLVED`, 448 tests en verde): incluye filtro por estado de entrega en `/vista-entregas`, exclusión de ventas ya entregadas o sin reparto del circuito pendiente y envío híbrido `"Transporte propio a planta Andreani"` con distintivo visual en `/reparto`. Siguen pendientes de tooling local (`graphify`, `check-sdd-version.mjs`) y deuda técnica priorizada en `docs/FIXES.md`.
+**Versión del proyecto:** 0.0.38
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
 
@@ -22,14 +22,14 @@ documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 | Área                       | Estado                                                                         |
 | :------------------------- | :----------------------------------------------------------------------------- |
 | Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
-| Tests                      | **35 archivos / 427 tests** (Vitest)                                           |
+| Tests                      | **36 archivos / 448 tests** (Vitest)                                           |
 | Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)               |
-| Dependencias               | **0 ciclos circulares** (Madge, 138 archivos analizados)                       |
+| Dependencias               | **0 ciclos circulares** (Madge, 139 archivos analizados)                       |
 | Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
 | CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
 | Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)                  |
 | Encargos y Demanda         | **Módulo entregado (`FEAT-ENCARGOS-001`)**: Tablero + Lista de Compras         |
-| Remitos y Entregas         | **Serie completa `FEAT-ENTREGAS-001..004` + `FEAT-REMITOS-001` en `master`**   |
+| Remitos y Entregas         | **Serie completa `FEAT-ENTREGAS-001..005` + `FEAT-REMITOS-001` en `master`**   |
 | Repositorio                | Rama `master` al día (`feat/entregas-servidor` eliminada en local y remoto)    |
 
 ---
@@ -203,6 +203,12 @@ encuentre los tests.
 - **UI y seguridad:** indicador `VentasSyncIndicator` en cabecera (`sin conectar` / `sincronizando` / `al día` / `pendiente` / `requiere ingreso`) con reingreso de clave fuera de Configuración para cualquier usuario local, pestaña `ConfigServidorTab` exclusiva en Configuración (rechaza cuentas `REPARTO`, sin guardar clave), y bloqueo fijo de Configuración para `OPERADOR` (`canOpenConfig` + `permissionService`).
 - **Tests:** 16 pruebas nuevas en `src/__tests__/featEntregas003.test.tsx` (total: 35 suites / 427 tests; `sdd review` 100% 15/15 BR/AC).
 
+### 2.17 Filtro por estado, exclusión de entregadas y envío híbrido a planta Andreani (`FEAT-ENTREGAS-005`, 2026-12-19)
+
+- **FEAT-ENTREGAS-005 (`RESOLVED`, 24/24):** `server-ventas.js` restringe las entregas pendientes a `"Transporte propio"` y `"Transporte propio a planta Andreani"` con `estadoEnvio === "Pendiente"`, evitando marcar como pendientes ventas ya entregadas en SalesHub o de otros métodos (con limpieza al vuelo para registros legados sin `entregaActualizadaEn` y preservación intacta de marcas ya hechas por reparto).
+- **UI (`/vista-entregas` y `/reparto`):** badges neutros (`"Entregado en local / sin reparto"` / `"Sin reparto"`), barra de filtro accesible por estado de entrega (`Todos`, `Pendiente`, `Entregado`, `Rechazado/Cancelado`, `Sin entrega`) preservando el acumulado mensual, estado vacío por filtro con `"Ver todas"` y etiqueta `"A planta Andreani"` en tarjetas y tabla de `/reparto`.
+- **Tests:** 21 pruebas nuevas en `src/__tests__/featEntregas005.test.tsx` (total: 36 suites / 448 tests; `sdd review` 100% 15/15 BR/AC).
+
 ---
 
 ## 3. Estado técnico actual
@@ -252,7 +258,7 @@ npm run dev:stable    # desarrollo sin HMR ni watcher (menos recargas)
 npm run stable        # build + servidor de producción (cero recargas automáticas)
 npm start             # servir el build ya compilado
 npm run lint          # tsc --noEmit + ESLint
-npm test              # 35 suites / 427 tests
+npm test              # 36 suites / 448 tests
 npm run test:coverage # cobertura (utils + capa de API)
 npm run build         # bundle de producción
 ```

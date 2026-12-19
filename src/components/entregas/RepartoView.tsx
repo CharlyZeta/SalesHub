@@ -370,6 +370,14 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                       </h2>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      {item.isPlantaAndreani && (
+                        <span
+                          data-testid="reparto-planta-andreani-badge"
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-800 border-indigo-200"
+                        >
+                          A planta Andreani
+                        </span>
+                      )}
                       <span
                         className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(item.estadoEntrega)}`}
                       >
@@ -548,6 +556,14 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                         <div className="font-mono font-semibold text-slate-900">{item.id || item.uid}</div>
                         <div className="text-slate-500 mt-0.5">{formatDate(item.fecha)}</div>
                         <div className="mt-1.5 flex flex-col gap-1 items-start">
+                          {item.isPlantaAndreani && (
+                            <span
+                              data-testid="reparto-planta-andreani-badge"
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-800 border-indigo-200"
+                            >
+                              A planta Andreani
+                            </span>
+                          )}
                           <span
                             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(item.estadoEntrega)}`}
                           >
