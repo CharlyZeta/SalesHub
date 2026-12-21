@@ -67,10 +67,10 @@ Entidades tipadas en `src/types.ts` (Strict Typing Layer) que modelan el dominio
 | `Customer`       | Cliente del directorio con CUIT/DNI, teléfono, dirección por defecto (calle, localidad, provincia) e historial de compras | 1..n `Sale` / `Budget`                     |
 | `CatalogProduct` | Producto del catálogo (local o WooCommerce)                                                                               | 1..n ventas/presupuestos                   |
 | `LogEntry`       | Entrada de auditoría del sistema                                                                                          | eventos de todos los módulos               |
-| `ShippingStatus` | Estado de envío (Pendiente/En tránsito/Entregado)                                                                         | 1 `Sale`                                   |
-| `UserRole`       | Perfil RBAC (OPERADOR / ADMINISTRADOR)                                                                                    | control de acceso                          |
+| `ShippingStatus` | Estado de envío (`Pendiente` / `Pendiente de ingreso` / `Enviado` / `Entregado` / `No entregado`, etc.)                   | 1 `Sale`                                   |
+| `UserRole`       | Perfiles RBAC (`ADMIN` / `OPERADOR` / `REPARTO`)                                                                          | control de acceso local y servidor         |
 
-**Persistencia:** `localStorage` (claves `app_sales_v1`, `app_catalog_v1`, `app_budgets_v1`, `app_customers_v1`, `app_config_v1`, `app_woo_config_v1`, `app_theme`) con caché en el navegador — cero dependencia de servidor en operación. Las copias de seguridad se guardan en **IndexedDB** y en disco (`./backups` vía `server.js`), con **retención automática**: se conservan las 30 copias más recientes y nunca se eliminan las de menos de 7 días (`BACKUP_MAX_FILES` / `BACKUP_MIN_AGE_DAYS`, ver `.env.example`).
+**Persistencia:** `localStorage` (claves `app_sales_v1`, `app_catalog_v1`, `app_budgets_v1`, `app_customers_v1`, `app_config_v1`, `app_woo_config_v1`, `app_theme`, `sh_reparto_history_days_v1`) con operación fluida en la PC principal, copias de seguridad en **IndexedDB** y disco (`./backups` vía `server.js`, retención automática de 30 copias / mínimo 7 días), y persistencia JSON en servidor (`./data/ventas.json`, `./data/usuarios.json`, `./data/woo-*.json`, excluidos de git) para las vistas `/vista-entregas`, `/reparto` y la sincronización programada de WooCommerce.
 
 ### Principales Problemas Resueltos:
 
@@ -111,7 +111,7 @@ El sistema ha sido estructurado siguiendo los principios **SOLID** y una arquite
 ### Principales Patrones Implementados:
 
 - **Single Responsibility Principle (SRP)**: Cada componente modal (`BudgetModal`, `RemitoModal`, `SendBudgetModal`, `WooCommerceModal`, `SaleLocationMap`) y módulo de utilidad (`formatters.ts`, `budgetDelivery.ts`, `logger.ts`) posee una responsabilidad única y delimitada.
-- **Fail-Safe & Graceful Degradation**: La API de WooCommerce implementa detección de fallos de red con simulador integrado para mantener la operatividad continua aun sin conexión a la tienda e-commerce.
+- **Fail-Safe & Graceful Degradation**: Manejo explícito de fallos de red/sesión con backoff exponencial en WooCommerce, cola offline persistente FIFO en `/reparto`, pausa coordinada de servicios del servidor ante sesión vencida (`serverSessionPause.ts`) y red de contención de errores no controlados (`ErrorBoundary` + `logs/server-error.log`).
 - **Strict Typing Layer (`src/types.ts`)**: Tipado exhaustivo con interfaces explícitas para `Sale`, `Budget`, `Customer`, `CatalogProduct`, `LogEntry` y `ShippingStatus`.
 - **Pure Functional Helpers**: Las funciones de cálculo financiero y formateo de texto (`numberToWords.ts`, `formatCurrency`, `formatWhatsAppPhone`) son puras y 100% probadas unitariamente.
 
@@ -136,9 +136,8 @@ El sistema ha sido estructurado siguiendo los principios **SOLID** y una arquite
 
 ### 3. 🗺️ Localizador Geográfico y Mapas Interactivos (`SaleLocationMap`)
 
-- Integración nativa de **Leaflet + OpenStreetMap** (100% gratuita, sin APIs de pago ni tarjetas de crédito).
-- Geocodificación inteligente con **Nominatim** a partir del domicilio, localidad y provincia.
-- **Pin Arrastrable (Draggable Marker)**: Permite ajustar y precisar con el puntero las coordenadas exactas de entrega en el mapa.
+- Mapa interactivo con **Leaflet + OpenStreetMap** y geocodificación mediante **Google Maps Geocoding API** (`FEAT-GEO-001..003`, `FIX-GEO-004`) con botón de prueba de clave y limitador de cuota mensual configurable.
+- Soporte para **pegar coordenadas directamente** sin consumir cuota de API y **Pin Arrastrable (Draggable Marker)** para ajustar con precisión la ubicación de entrega.
 - **Compartir por WhatsApp**: Botón directo para enviar la ubicación en formato Google Maps (`https://www.google.com/maps?q=lat,lng`) junto con el nombre del cliente, domicilio, teléfono y lista de productos de la venta.
 
 ### 4. 💼 Gestor de Presupuestos & Cotizaciones (`BudgetModal`)
@@ -155,9 +154,10 @@ El sistema ha sido estructurado siguiendo los principios **SOLID** y una arquite
 - Generación de mensajes enriquecidos con emojis, detalle ítem por ítem, importes y datos de la empresa configurada.
 - Plantilla de Correo Electrónico lista con asunto oficial y cuerpo estructurado para envío vía `mailto:`.
 
-### 6. 🚚 Remitos de Transporte & Despacho (`RemitoModal`)
+### 6. 🚚 Remitos de Transporte & Remitos Parciales (`RemitoModal` & `RemitoParcialModal`)
 
 - Generación e impresión de **Remito X - Documento No Válido como Factura**.
+- **Remitos parciales (`FEAT-REMITOS-001`)**: control de cantidades pedidas, remitidas y pendientes por ítem con modal de entregas pendientes y aviso en cabecera.
 - Incluye datos del transporte/flete, dirección de entrega, desglose de bultos y espacio para firma de conformidad del receptor.
 
 ### 7. 🛒 Sincronizador WooCommerce (`WooCommerceModal` & `wooCommerceApi.ts`)
@@ -201,39 +201,40 @@ El sistema ha sido estructurado siguiendo los principios **SOLID** y una arquite
 - Filtrado dinámico por nivel de log, categoría, fechas y cuadro de búsqueda en tiempo real.
 - Exportación de auditoría en formato JSON y CSV.
 
+### 10. 💳 Cobros Parciales, Cuenta Corriente y Recibos (`FEAT-PAY-001..004`)
+
+- Libro de pagos parciales por venta (`Sale.pagos`) con saldo y estado de pago derivados en tiempo real.
+- Listado global de **Cobros Pendientes** cross-mes (con detalle rápido de productos al pasar el puntero/Tab y exportación PDF) y **Cuenta Corriente por Cliente** con antigüedad de deuda.
+- Emisión e impresión/PDF de **Recibo de Pago** determinístico (`REC-<venta>-<pago>`) desde el libro de pagos.
+
+### 11. 📦 Encargos y Lista de Compras (`FEAT-ENCARGOS-001`)
+
+- Tablero de pedidos/encargos de clientes con backlog de demanda y generación de **Lista de Compras** para reposición, integrado en las copias de seguridad y restauración segura (`FIX-BACKUP-001`).
+
+### 12. 🚛 Entregas y Panel de Reparto (`/vista-entregas` y `/reparto`, `FEAT-ENTREGAS-001..007`)
+
+- **Sincronización bidireccional con el servidor (`server-ventas.js`)**: la app principal sincroniza ventas por `uid` (`PUT /api/ventas/sync`) y recupera cambios de reparto (`GET /api/ventas/entregas`) actualizando `estadoEnvio` automáticamente sin bucles.
+- **Vista de Administración (`/vista-entregas`, roles `ADMIN`/`OPERADOR`)**: solo lectura, navegación por mes o búsqueda global por cliente, KPI mensual y filtro por estado de entrega (`Todos`, `Pendiente`, `Entregado`, `Rechazado/Cancelado`, `Sin entrega`), con botón `"Actualizar"` y refresco automático al volver a la pestaña.
+- **Vista de Reparto (`/reparto`, roles `REPARTO`/`ADMIN`)**: optimizada para móvil y escritorio, sin exponer precios ni datos comerciales. Incluye `"Transporte propio"` (`Pendiente`) y envío híbrido `"Transporte propio a planta Andreani"` (`Pendiente` y `Pendiente de ingreso`, con badge `"A planta Andreani"`), dejando afuera `"Andreani"` estándar (retiro en local). Ordena por estado (`Pendiente` arriba en naranja, `Entregado` colapsable en verde, `Rechazado/Cancelado` colapsable en rojo al final), muestra por defecto cerradas de los **últimos 7 días** con selector configurable (`Solo hoy`, `7`, `15`, `30`, `60`, `90` días, `Todas`) y mantiene cola offline FIFO por usuario ante cortes de red.
+- **Sesión y seguridad en servidor**: autenticación por cookie `HttpOnly` (`sh_session`), cuentas creadas con `node scripts/crear-usuario.mjs <usuario> <ADMIN|OPERADOR|REPARTO>`, y protección de todas las rutas `/api/*`.
+
+### 13. 🔐 Cuentas de Usuario, RBAC y Permisos (`FEAT-AUTH-002`, `FEAT-RBAC-001`)
+
+- Gestión de cuentas locales con credenciales hasheadas (`SHA-256` + salt), PIN rápido personal, modo híbrido configurable y matriz de permisos granulares por herramienta.
+
 ---
 
 ## 🧪 Pruebas Automatizadas y Cobertura de Código
 
-El proyecto cuenta con una suite completa de pruebas unitarias implementada con **Vitest** y **V8 Coverage Engine**.
-
-### Resumen de Cobertura de Pruebas (reporte `npm run test:coverage`):
-
-| Módulo                              | Cobertura de Sentencias | Cobertura de Líneas |                    Estado                    |
-| :---------------------------------- | :---------------------: | :-----------------: | :------------------------------------------: |
-| `src/utils/numberToWords.ts`        |        **100%**         |      **100%**       |                    PASSED                    |
-| `src/utils/budgetDelivery.ts`       |        **97.2%**        |      **97.1%**      |                    PASSED                    |
-| `src/utils/security.ts`             |        **95.5%**        |      **94.6%**      |                    PASSED                    |
-| `src/utils/andreaniStatusMapper.ts` |        **89.3%**        |      **88.9%**      |                    PASSED                    |
-| `src/utils/formatters.ts`           |        **88.5%**        |      **88.4%**      |                    PASSED                    |
-| `src/utils/logger.ts`               |        **88.5%**        |      **90.9%**      |                    PASSED                    |
-| `api-handlers.js` (capa de API)     |        **61.1%**        |      **61.2%**      |                    PASSED                    |
-| `src/utils/wooCommerceApi.ts`       |        **60.4%**        |      **60.5%**      |                    PASSED                    |
-| **TOTAL (módulos utils)**           |        **82.4%**        |      **82.1%**      | **12/12 TEST SUITES PASSED (111/111 TESTS)** |
-| **TOTAL global (incluye API)**      |        **76.8%**        |      **76.2%**      |                      —                       |
-
-> Nota: la cobertura mide la lógica pura (`src/utils`) y la capa de API
-> (`api-handlers.js`) ejercitadas por los tests; los componentes de UI
-> (`src/components`) aún no tienen tests unitarios. `wooCommerceApi.ts` concentra las
-> líneas no cubiertas (rutas de fallback/simulación ante fallos de red).
+El proyecto cuenta con una suite de **38 archivos / 486 tests** implementada con **Vitest** y **V8 Coverage Engine**, cubriendo lógica pura (`src/utils`), servicios de sincronización y pagos (`src/services`), servidor HTTP y API (`server-ventas.js`, `api-handlers.js`, `server-woo.js`) y renderizado SSR de vistas clave (`RepartoView`, `VistaEntregasView`, etc.).
 
 ### Ejecución de Pruebas:
 
 ```bash
-# Ejecutar pruebas unitarias
-npm run test
+# Ejecutar todas las pruebas (38 suites / 486 tests)
+npm test
 
-# Ejecutar pruebas con reporte de cobertura exhaustivo (Vitest + V8)
+# Ejecutar pruebas con reporte de cobertura (Vitest + V8)
 npm run test:coverage
 ```
 
@@ -297,10 +298,11 @@ npm run test:coverage
    ```bash
    npm start   # node server.js  →  http://0.0.0.0:3000
    ```
-   `server.js` sirve el build estático (`dist/`) **y** la capa de servicios
-   (`/api/backup*` y `/api/tracking/andreani/*`), de modo que los backups en
-   disco y el seguimiento de envíos Andreani funcionan también fuera del dev
-   server. Configurable vía variables de entorno: `PORT`, `HOST` y `DIST_DIR`.
+   `server.js` sirve el build estático (`dist/`) **y** la capa de servicios protegida por sesión
+   (`/api/auth/*`, `/api/ventas/*`, `/api/reparto/*`, `/api/backup*`, `/api/woo/*` y
+   `/api/tracking/andreani/*`), además de las vistas `/vista-entregas` y `/reparto`.
+   Configurable vía variables de entorno: `PORT`, `HOST`, `DIST_DIR` y `DATA_DIR`.
+   Para crear cuentas del servidor: `node scripts/crear-usuario.mjs <usuario> <ADMIN|OPERADOR|REPARTO>`.
    La lógica de API es compartida con el dev server a través de `api-handlers.js`.
 
 ---
@@ -309,81 +311,41 @@ npm run test:coverage
 
 ```
 SalesHub/
-├── .github/workflows/ci.yml  # Pipeline CI: typecheck + lint, tests, build, mapa y ciclos
-├── AGENTS.md                 # Protocolo de sesión para agentes (lectura mínima + SDD-GL v0.3.0)
-├── contracts/                # Contratos ejecutables bajo protocolo SDD-GL v0.3.0 (Gate/Loop)
+├── .github/workflows/ci.yml  # Pipeline CI (PR y manual): typecheck + lint, tests, build, mapa y ciclos
+├── AGENTS.md                 # Protocolo de sesión para agentes (lectura mínima + SDD-GL v0.6.1)
+├── contracts/                # 40 contratos ejecutables bajo protocolo SDD-GL v0.6.1 (Gate/Loop)
 │   ├── README.md
-│   ├── FIX-W003.md           # Autoguardado con debounce de ajustes WooCommerce
-│   └── FIX-C001.md           # Optimización O(1) y paginación del Directorio de Clientes
+│   ├── FEAT-ENTREGAS-001..007.md # Servidor de ventas, vistas /vista-entregas y /reparto, sync bidireccional
+│   ├── FEAT-PAY-001..004.md      # Pagos parciales, cobros pendientes, cuenta corriente y recibos
+│   ├── FEAT-REMITOS-001.md       # Remitos parciales y control de entrega pendiente
+│   └── ...                       # Encargos, Auth/RBAC, Geo, Arch y fixes (ver `npx sdd status`)
 ├── src/
-│   ├── __tests__/            # Tests unitarios con Vitest (12 suites / 111 tests)
-│   │   ├── andreaniStatusMapper.test.ts
-│   │   ├── apiHandlers.test.ts         # API de backups/tracking y rotación
-│   │   ├── budgetDelivery.test.ts
-│   │   ├── budgetSaleLogic.test.ts
-│   │   ├── customerPerformance.test.ts # Rendimiento de agregación e indexación O(1)
-│   │   ├── formatters.test.ts
-│   │   ├── logger.test.ts
-│   │   ├── numberToWords.test.ts
-│   │   ├── security.test.ts
-│   │   ├── wooCommerceApi.test.ts
-│   │   ├── wooCommerceAutosave.test.ts # Autoguardado y unmount debounce
-│   │   └── wooServerSync.test.ts
+│   ├── __tests__/            # Suite Vitest (38 suites / 486 tests: utils, servicios, API y vistas)
 │   ├── assets/images/        # Capturas e imágenes promocionales
-│   ├── components/           # Componentes UI encapsulados (uno por responsabilidad)
-│   │   ├── AnalyticsModal.tsx
-│   │   ├── AuthModal.tsx               # Auth Gate: PIN, roles RBAC y bloqueo progresivo
-│   │   ├── BudgetModal.tsx             # Presupuestos AFIP + conversión a venta
-│   │   ├── ConfigModal.tsx             # Shell del modal de configuración
-│   │   ├── ConfigBackupsTab.tsx        # Pestaña: copias de seguridad
-│   │   ├── ConfigEmpresaTab.tsx        # Pestaña: empresa / firma
-│   │   ├── ConfigGeneralTab.tsx        # Pestaña: canales, pagos, envíos, Andreani
-│   │   ├── ConfigSecurityTab.tsx       # Pestaña: seguridad & PIN
-│   │   ├── CustomerDirectoryModal.tsx  # Directorio con paginación y búsqueda no bloqueante
-│   │   ├── ExportModal.tsx
-│   │   ├── Header.tsx
-│   │   ├── ImportModal.tsx
-│   │   ├── KpiSummary.tsx
-│   │   ├── ProductSearchPicker.tsx     # Buscador autocompletable de catálogo
-│   │   ├── RemitoModal.tsx
-│   │   ├── SaleFormModal.tsx
-│   │   ├── SaleLocationMap.tsx         # Mapa Leaflet/OSM + pin arrastrable
-│   │   ├── SendBudgetModal.tsx
-│   │   ├── SpreadsheetGrid.tsx
-│   │   ├── SystemLogsModal.tsx
-│   │   └── WooCommerceModal.tsx        # Sincronización + autoguardado de ajustes
-│   ├── data/                 # Datos iniciales y semillas de prueba
-│   │   └── initialData.ts
-│   ├── utils/                # Utilidades puras y lógica de negocio
-│   │   ├── andreaniStatusMapper.ts     # Mapeo canónico de estados Andreani
-│   │   ├── andreaniSyncService.ts      # Auto-seguimiento reactivo de envíos
-│   │   ├── backupService.ts            # Backups IndexedDB + disco (API /api/backup)
-│   │   ├── budgetDelivery.ts
-│   │   ├── customerIndex.ts            # Pre-indexación O(1) de ventas y filtro seguro
-│   │   ├── formatters.ts
-│   │   ├── logger.ts                   # Motor de auditoría (localStorage + eventos)
-│   │   ├── numberToWords.ts
-│   │   ├── security.ts                 # Hash de PIN (SHA-256) y bloqueo progresivo
-│   │   └── wooCommerceApi.ts
+│   ├── components/           # Componentes UI modularizados por dominio
+│   │   ├── budget/           # Subcomponentes de presupuestos AFIP
+│   │   ├── common/           # ErrorBoundary y piezas compartidas
+│   │   ├── entregas/         # /vista-entregas, /reparto, auth shell y helpers
+│   │   ├── grid/             # Filas memoizadas y celdas de la planilla
+│   │   ├── payments/         # Libro de pagos, cobros pendientes, cuenta corriente y recibo
+│   │   ├── sales/            # Subcomponentes del formulario de venta
+│   │   └── *.tsx             # Modales, cabecera, KPIs, configuración, encargos y remitos
+│   ├── hooks/                # Custom hooks (ventas, catálogo, sync servidor/WooCommerce, seguridad)
+│   ├── services/             # Capa de servicios (entregasApi, ventasSyncService, repartoQueue, RBAC, storage)
+│   ├── utils/                # Utilidades puras (pagos, remitos, formatters, geo, Andreani, backups, logger)
 │   ├── App.tsx               # Orquestador principal de estado
-│   ├── main.tsx              # Punto de entrada Vite React
-│   ├── types.ts              # Contratos e interfaces de TypeScript
-│   └── index.css             # Estilos globales con Tailwind CSS v4
+│   ├── main.tsx              # Router de entrada (/, /vista-entregas, /reparto) con React.lazy
+│   └── types.ts              # Contratos e interfaces de TypeScript
 ├── api-handlers.js           # Handlers de API compartidos (dev server + server.js)
+├── server-ventas.js          # Sesiones, roles, persistencia data/ventas.json y API de entregas/reparto
 ├── server-woo.js             # Sincronización de WooCommerce del lado del servidor (W2/Fix E)
-├── docs/ESTADO-DEL-PROYECTO.md # Estado de la sesión: entregado, pendientes y cómo retomar
-├── docs/MAPA-DEL-CODIGO.md   # Índice autogenerado del código (npm run map)
-├── docs/FIXES.md             # Registro de correcciones aplicadas y deuda pendiente
-├── scripts/                  # Automatización: mapa del código, diagnóstico, check SDD y hooks
-│   ├── check-sdd-version.mjs # Verificación de versión del framework SDD-GL
-│   ├── generate-code-map.mjs # Generador del mapa del código
-│   ├── graph-doctor.mjs      # Diagnóstico del grafo de conocimiento
-│   └── install-hooks.mjs     # Instalador de hooks de git
-├── metadata.json             # Metadatos del applet en AI Studio
-├── package.json              # Dependencias y scripts de compilación
+├── server-error-log.js       # Registro seguro de errores no controlados del servidor
 ├── server.js                 # Servidor de producción Node.js (dist/ + APIs /api/*)
-├── tsconfig.json             # Configuración del compilador de TypeScript
-└── vite.config.ts            # Configuración de empaquetado Vite
+├── docs/ESTADO-DEL-PROYECTO.md # Estado de la sesión: entregado, pendientes y cómo retomar
+├── docs/MAPA-DEL-CODIGO.md   # Índice autogenerado del código (npm run map, 103 archivos)
+├── docs/FIXES.md             # Registro de correcciones aplicadas y deuda pendiente
+├── scripts/                  # Automatización: mapa, diagnóstico, crear-usuario, check SDD y hooks
+└── package.json              # Dependencias y scripts
 ```
 
 ---

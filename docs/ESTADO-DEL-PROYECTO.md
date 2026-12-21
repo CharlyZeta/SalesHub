@@ -5,7 +5,7 @@ Pensado para retomar el trabajo en cualquier momento (o para que otra persona en
 el punto exacto en el que está el desarrollo).
 
 **Última actualización:** 2026-12-21
-**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`007` en `RESOLVED`, 486 tests en verde): incluye ventana configurable de historial de cerradas en `/reparto` (7 días por defecto, ordenadas de más reciente a más antigua) y soporte `"Pendiente de ingreso"` para `"Transporte propio a planta Andreani"`, manteniendo excluido `"Andreani"` estándar. Siguen pendientes de tooling local (`graphify`, `check-sdd-version.mjs`) y deuda técnica priorizada en `docs/FIXES.md`.
+**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`007` en `RESOLVED`, 486 tests en verde), grafo Graphify reconstruido al día (`2.916` nodos / `5.692` aristas / `135` comunidades; `npm run graph:doctor` OK) y documentación sincronizada (`README.md`, `AGENTS.md`, `contracts/README.md`, `docs/`). Quedan pendientes `scripts/check-sdd-version.mjs` y deuda técnica priorizada en `docs/FIXES.md`.
 **Versión del proyecto:** 0.0.40
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
@@ -23,7 +23,7 @@ documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 | :------------------------- | :----------------------------------------------------------------------------- |
 | Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
 | Tests                      | **38 archivos / 486 tests** (Vitest)                                           |
-| Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)               |
+| Rendimiento                | Chunk principal: **~223 kB** + App **~206 kB** (-74% vs. monolito original)    |
 | Dependencias               | **0 ciclos circulares** (Madge, 141 archivos analizados)                       |
 | Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
 | CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
@@ -215,18 +215,23 @@ encuentre los tests.
 - **Sincronización de vuelta y refresco:** nuevo `GET /api/ventas/entregas` (`ADMIN`/`OPERADOR`), pull automático en `useVentasSync` (`ventasSyncService.ts`) al abrir, tras sincronizar y al recuperar visibilidad/foco sin bucles de re-subida (`Transporte propio` → `Entregado`, `Transporte propio a planta Andreani` → `Enviado`, `Rechazado/Cancelado` → `No entregado`, `Pendiente` → `Pendiente`); `/vista-entregas` suma botón `"Actualizar"` y refresco automático al recuperar visibilidad.
 - **Tests:** 21 pruebas nuevas en `src/__tests__/featEntregas006.test.tsx` (total: 37 suites / 469 tests; `sdd review` 100% 15/15 BR/AC).
 
+### 2.19 Ventana configurable de historial en `/reparto` y `"Pendiente de ingreso"` (`FEAT-ENTREGAS-007`, 2026-12-21)
+
+- **FEAT-ENTREGAS-007 (`RESOLVED`, 20/20):** `GET /api/reparto/ventas?dias=<1..365|todos>` filtra entregas cerradas (`Entregado` / `Rechazado/Cancelado`) por días calendario en zona `America/Argentina/Buenos_Aires`, ordenadas de más reciente a más antigua (las `Pendiente` aparecen siempre sin límite; omitir `dias` mantiene retrocompatibilidad de 1 día; valores inválidos responden `400`).
+- **UI y envío híbrido:** selector accesible en la cabecera de `/reparto` con **`Últimos 7 días`** por defecto (`1`, `7`, `15`, `30`, `60`, `90`, `Todas`), persistido en `localStorage` (`sh_reparto_history_days_v1`). `"Transporte propio a planta Andreani"` ingresa a `/reparto` tanto en `"Pendiente"` como en **`"Pendiente de ingreso"`**; `"Andreani"` estándar (retiro en local) sigue excluido.
+- **Tests:** 17 pruebas nuevas en `src/__tests__/featEntregas007.test.tsx` (total: 38 suites / 486 tests; `sdd review` 100% 11/11 BR/AC).
+
 ---
 
 ## 3. Estado técnico actual
 
 - **Stack:** React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS 4.1 · Recharts · Leaflet ·
   Lucide · Motion. Tooling: Vitest 4.1 · ESLint 10 · Prettier 3.9.
-- **Tamaño:** 90 archivos / ~24.057 líneas organizadas y desacopladas (detalle en `docs/MAPA-DEL-CODIGO.md`).
-- **Persistencia:** `localStorage` (estado de la app vía `storageRepository`) + IndexedDB y disco (backups).
-  Definido para **una sola PC en el local** (no requiere backend de datos).
+- **Tamaño:** 103 archivos / ~30.810 líneas organizadas y desacopladas (detalle en `docs/MAPA-DEL-CODIGO.md`).
+- **Persistencia:** `localStorage` (estado de la app vía `storageRepository`) + IndexedDB y disco (`backups/`), más persistencia en servidor (`data/ventas.json`, `data/usuarios.json`, `data/woo-*.json`) para las vistas de entregas (`/vista-entregas`, `/reparto`), sesiones por cookie (`sh_session`) y sincronización programada de WooCommerce.
 - **Datos demo:** desactivados por defecto (`VITE_SEED_DEMO`); una instalación nueva arranca
   vacía.
-- **API externas:** WooCommerce REST (catálogo/clientes), Nominatim/OSM (geocoding),
+- **API externas:** WooCommerce REST (catálogo/clientes), Google Maps Geocoding API (geocoding con limitador de cuota mensual),
   Andreani (tracking), WhatsApp `wa.me` y `mailto:`.
 
 ---
@@ -240,7 +245,7 @@ Detalle completo, con causa y plan, en `docs/FIXES.md`.
 |   Media   | **Verificaciones SDD** | Cerrar los tildes `humano` / UI pendientes en 9 contratos `APPROVED/LOOP` ya entregados (`sdd status`)        |
 |   Media   | **B8**                 | Endurecimiento: no precargar claves en el modal + revisar defaults de seguridad                               |
 |   Media   | **B3 (resto)**         | Tests de componentes UI (requiere `@testing-library/react` + jsdom) y completar cobertura de `wooCommerceApi` |
-|   Baja    | **Tooling local**      | Reponer CLI `graphify` en `PATH` para reconstruir `graph.json` y revisar `scripts/check-sdd-version.mjs`      |
+|   Baja    | **Tooling local**      | Revisar `scripts/check-sdd-version.mjs` (`sdd:check` reporta `vdesconocida`; Graphify ya restaurado y al día) |
 |   Baja    | **B2**                 | Migrar los 53 `any` explícitos (regla hoy desactivada en el baseline)                                         |
 |   Baja    | **B7**                 | Reemplazar 24 `console.*` por el logger propio o silenciarlos por entorno                                     |
 |   Baja    | **B9**                 | Quitar residuos del entorno original (`metadata.json`, `.agents/`, `.superpowers/`, `graphify-out/`)          |
@@ -264,7 +269,7 @@ npm run dev:stable    # desarrollo sin HMR ni watcher (menos recargas)
 npm run stable        # build + servidor de producción (cero recargas automáticas)
 npm start             # servir el build ya compilado
 npm run lint          # tsc --noEmit + ESLint
-npm test              # 37 suites / 469 tests
+npm test              # 38 suites / 486 tests
 npm run test:coverage # cobertura (utils + capa de API)
 npm run build         # bundle de producción
 ```
@@ -278,7 +283,7 @@ Objetivo: que cada pedido cueste menos, evitando que el agente "relea" el reposi
 | Mecanismo                   | Qué hace                                                               | Se activa                                                    |
 | :-------------------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------- |
 | `AGENTS.md`                 | Protocolo de sesión (orden de lectura, límites, reglas de economía)    | automático: el harness lo carga en cada sesión               |
-| `docs/MAPA-DEL-CODIGO.md`   | Índice de 1 fila por archivo (responsabilidad + exports, ~5 KB)        | `npm run map` (se regenera y agrega en cada commit vía hook) |
+| `docs/MAPA-DEL-CODIGO.md`   | Índice de 1 fila por archivo (responsabilidad + exports, ~19 KB)       | `npm run map` (se regenera y agrega en cada commit vía hook) |
 | Graphify (`graphify-out/`)  | Grafo del código + `GRAPH_REPORT.md` para relaciones y panorama        | `post-commit` reconstruye en segundo plano                   |
 | `scripts/graph-doctor.mjs`  | Diagnóstico: grafo, hooks, artefactos, CLI                             | `npm run graph:doctor` (inicio de sesión)                    |
 | `scripts/install-hooks.mjs` | Instala los hooks de git (idempotente)                                 | automático en `npm install` (`prepare`)                      |
@@ -332,4 +337,4 @@ y no volcar archivos ni JSON enteros en el chat.
 
 > “Retomamos SalesHub. Leé `AGENTS.md`, `docs/ESTADO-DEL-PROYECTO.md` y
 > `docs/MAPA-DEL-CODIGO.md`, verificá `sdd status` y seguimos con
-> **tooling local (`graphify` / `sdd:check`) o deuda técnica (`B8`, `B3`, `W6`)**.”
+> **deuda técnica (`B8`, `B3`, `W6`), cierre de checks `humano` SDD o `check-sdd-version.mjs`**.”

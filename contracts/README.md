@@ -1,17 +1,27 @@
 # Contratos SDD-GL — SalesHub
 
-Carpeta de especificaciones ejecutables bajo el protocolo **Spec-Driven Development with Gate/Loop (SDD-GL v0.3.0)**.
+Carpeta de especificaciones ejecutables bajo el protocolo **Spec-Driven Development with Gate/Loop (SDD-GL v0.6.1)**.
 
 Todo nuevo desarrollo o fix se formaliza en un contrato (`contracts/FIX-XXXX.md` o `contracts/FEAT-XXXX.md`) con las secciones:
 
-- **Header**: ID, Status (`DRAFT` | `APPROVED` | `RESOLVED`), Mode (`GATE` | `LOOP`), Gate-Mode (`EXPRESS` | `STRICT`)
-- **Intent**: Objetivo y síntoma a resolver
-- **Use Case**: Actor, Goal, Main Flow, Alternative Flows (AF-XX)
-- **Business Rules**: Invariantes verificables (BR-XXX)
-- **Acceptance Criteria**: Criterios GIVEN/WHEN/THEN (AC-XXX)
-- **Entities Affected**: Entidades impactadas
-- **Ambiguity Log**: Puntos de duda resueltos antes del loop
-- **Completion Map**: Lista atómica de tareas y su estado (`❌` | `⏳` | `✅`)
+- **Header**: ID, Status (`DRAFT` | `APPROVED` | `RESOLVED`), Mode (`GATE` | `LOOP`), Gate-Mode (`EXPRESS` | `STRICT`), y huella de aprobación (`Approved-By`, `Approved-At`, `Approved-Hash`)
+- **Depends On**: Contratos previos requeridos (si aplica)
+- **Intent & User Story**: Objetivo concreto (una sola historia por contrato) y síntoma a resolver
+- **Use Case**: Actor, Goal, Main Flow (hasta 9 pasos), Alternative Flows (`AF-XX`, hasta 5)
+- **Business Rules**: Invariantes verificables (`BR-XXX`, hasta 7)
+- **Acceptance Criteria**: Criterios `GIVEN/WHEN/THEN` (`AC-XXX`, hasta 8)
+- **Technical Decisions / Entities Affected / Inferred Assumptions**: Decisiones de implementación, archivos impactados y supuestos trazados
+- **Ambiguity Log**: Puntos de duda resueltos por el humano antes del loop
+- **Completion Map**: Lista atómica por capas (`functional`, `static`, `security`, `arch`) y estado (`❌` | `⏳` | `✅`)
+
+## Comandos del CLI SDD-GL
+
+```bash
+npx sdd status                  # estado de todos los contratos
+npx sdd validate <ID>           # validación de Gate (checklist + contradicciones)
+npx sdd approve <ID> --yes      # aprobación humana (HO-Gate) con hash del spec
+npx sdd review                  # cobertura BR/AC sobre src/__tests__
+```
 
 ## Regla del HO-Gate
 
