@@ -2,10 +2,12 @@ import type React from 'react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { Sale } from '../types';
 import {
+  applyServerDeliveryUpdates,
   connectVentasServer,
   deriveVentasSyncStatus,
   disconnectVentasServer,
   ensureSalesHaveUids,
+  fetchServerDeliveryUpdates,
   loadVentasSyncState,
   markPendingRestore,
   markPendingSync,
@@ -37,6 +39,7 @@ export interface UseVentasSyncReturn {
   disconnect: () => Promise<DisconnectVentasResult>;
   reenter: (usuario: string, password: string) => Promise<ConnectVentasResult>;
   triggerSync: (salesOverride?: Sale[]) => Promise<SyncVentasResult>;
+  pullDeliveryUpdates: () => Promise<boolean>;
   notifySalesChanged: (nextSales: Sale[]) => void;
   notifySaleDeleted: (deletedSale: Pick<Sale, 'uid'>, nextSales: Sale[]) => void;
   notifySalesRestored: (restoredSales: Sale[]) => void;
@@ -59,6 +62,52 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
 
   const inFlightRef = useRef<Promise<SyncVentasResult> | null>(null);
   const queuedFollowUpRef = useRef(false);
+  const pullInFlightRef = useRef<Promise<boolean> | null>(null);
+  const lastFocusPullAtRef = useRef<number>(0);
+
+  const pullDeliveryUpdates = useCallback(async (): Promise<boolean> => {
+    const currentState = loadVentasSyncState();
+    if (!currentState.connected) {
+      setState(currentState);
+      return false;
+    }
+    if (pullInFlightRef.current) {
+      return pullInFlightRef.current;
+    }
+
+    const task = (async (): Promise<boolean> => {
+      try {
+        const result = await fetchServerDeliveryUpdates();
+        setState(result.state);
+        if (!result.ok) {
+          if (result.error && result.status !== 'sin conectar') {
+            onSyncErrorRef.current?.(result.error);
+          }
+          return false;
+        }
+        if (result.updates.length > 0) {
+          const { sales: merged, changedCount } = applyServerDeliveryUpdates(latestSalesRef.current, result.updates);
+          if (changedCount > 0) {
+            latestSalesRef.current = merged;
+            setSales(merged);
+            try {
+              if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('app_sales_v1', JSON.stringify(merged));
+              }
+            } catch {
+              // No interrumpir operación local si localStorage falla.
+            }
+          }
+        }
+        return true;
+      } finally {
+        pullInFlightRef.current = null;
+      }
+    })();
+
+    pullInFlightRef.current = task;
+    return task;
+  }, [setSales]);
 
   const ensureAndPersistUids = useCallback(
     (sourceSales: Sale[]): Sale[] => {
@@ -125,6 +174,9 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
               }
             }
           } while (queuedFollowUpRef.current);
+          if (lastResult.ok) {
+            await pullDeliveryUpdates();
+          }
           return lastResult;
         } finally {
           setIsSyncing(false);
@@ -136,7 +188,7 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
       inFlightRef.current = run;
       return run;
     },
-    [ensureAndPersistUids]
+    [ensureAndPersistUids, pullDeliveryUpdates]
   );
 
   // Main Flow paso 4 / BR-005 / AC-002: al abrir la app conectada, asignar uid faltantes y sincronizar.
@@ -163,6 +215,31 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
   }, [triggerSync]);
+
+  // FEAT-ENTREGAS-006 BR-006: al volver a la pestaña o recuperar foco, consultar marcas de reparto.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const FOCUS_PULL_THROTTLE_MS = 2500;
+    const maybePull = () => {
+      const current = loadVentasSyncState();
+      if (!current.connected || inFlightRef.current) return;
+      const nowMs = Date.now();
+      if (nowMs - lastFocusPullAtRef.current < FOCUS_PULL_THROTTLE_MS) return;
+      lastFocusPullAtRef.current = nowMs;
+      void pullDeliveryUpdates();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        maybePull();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', maybePull);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', maybePull);
+    };
+  }, [pullDeliveryUpdates]);
 
   // Si el usuario reingresó desde ServerSessionBanner con rol ADMIN/OPERADOR, reanudar sync pendiente.
   useEffect(() => {
@@ -260,6 +337,7 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
     disconnect,
     reenter,
     triggerSync,
+    pullDeliveryUpdates,
     notifySalesChanged,
     notifySaleDeleted,
     notifySalesRestored,

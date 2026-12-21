@@ -4,7 +4,7 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 103 archivos · 29.767 líneas.
+**Resumen:** 103 archivos · 30.663 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
@@ -15,14 +15,14 @@
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 3 | 984 |
 | `src/components/encargos/` | 2 | 1.222 |
-| `src/components/entregas/` | 4 | 2.217 |
+| `src/components/entregas/` | 4 | 2.777 |
 | `src/components/grid/` | 3 | 892 |
 | `src/components/payments/` | 5 | 931 |
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
-| `src/hooks/` | 9 | 1.286 |
-| `src/services/` | 8 | 2.759 |
+| `src/hooks/` | 9 | 1.364 |
+| `src/services/` | 8 | 3.017 |
 | `src/utils/` | 23 | 3.951 |
 
 ## `scripts/`
@@ -111,9 +111,9 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `EntregasAuthShell.tsx` | 263 | — | EntregasLoginView, EntregasAccessDeniedView, EntregasHeader, EntregasLoginViewProps, EntregasAccessDeniedViewProps, EntregasHeaderProps |
-| `entregasHelpers.ts` | 227 | — | DELIVERY_STATUS_OPTIONS, DELIVERY_FILTER_OPTIONS, MAX_OBSERVACIONES_LENGTH, normalizeDeliveryText, isPlantaAndreaniMethod, isRepartoMethod, getVistaDeliveryBadge, filterVistaEntregasSales, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, VistaDeliveryBadge, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute, DeliveryStatusFilter |
-| `RepartoView.tsx` | 1063 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
-| `VistaEntregasView.tsx` | 664 | — | VistaEntregasContent, VistaEntregasView, VistaEntregasContentProps |
+| `entregasHelpers.ts` | 285 | — | DELIVERY_STATUS_OPTIONS, DELIVERY_FILTER_OPTIONS, MAX_OBSERVACIONES_LENGTH, normalizeDeliveryText, isPlantaAndreaniMethod, isRepartoMethod, getVistaDeliveryBadge, filterVistaEntregasSales, formatDeliveryDateOnly, formatRepartoProductSummary, sortRepartoDisplayItems, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, VistaDeliveryBadge, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute, DeliveryStatusFilter |
+| `RepartoView.tsx` | 1523 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
+| `VistaEntregasView.tsx` | 706 | — | VistaEntregasContent, VistaEntregasView, VistaEntregasContentProps |
 
 ## `src/components/grid/`
 
@@ -164,7 +164,7 @@
 | `useSalesState.ts` | 287 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
 | `useSecurityRole.ts` | 118 | — | useSecurityRole, UseSecurityRoleReturn |
 | `useServerSession.ts` | 38 | — | useServerSession, UseServerSessionReturn |
-| `useVentasSync.ts` | 268 | — | useVentasSync, UseVentasSyncProps, UseVentasSyncReturn |
+| `useVentasSync.ts` | 346 | — | useVentasSync, UseVentasSyncProps, UseVentasSyncReturn |
 | `useWooCommerceSync.ts` | 369 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
 
 ## `src/services/`
@@ -178,7 +178,7 @@
 | `serverSessionPause.ts` | 325 | Coordinador de pausa y reanudación de servicios dependientes del servidor | getServerSessionPauseState, isServerServicesPaused, subscribeServerSessionPause, reportServerApiFailure, markPendingAutoBackup, onServerSessionResume, onServerSessionLogin, notifyServerSessionActive, resetServerSessionPauseForTests, verifyServerSession, reenterServerSession, ServerSessionUser, ServerSessionPauseState, ServerSessionResumeInfo, VerifyServerSessionResult, ReenterServerSessionResult, ServerPauseReason, ServerServiceKey |
 | `storageRepository.ts` | 158 | — | defaultStorageRepository, IStorageRepository, LocalStorageRepository |
 | `userService.ts` | 382 | — | USERS_STORAGE_KEY, USERS_STORAGE_KEY_CORRUPT, ACTIVE_USER_SESSION_KEY, ACTIVE_USER_SESSION_KEY_LEGACY, DEFAULT_ADMIN_CREDENTIALS, getUsers, hasCorruptedUsers, saveUsers, generateUserId, getActiveSessionUser, setActiveSessionUser, ensureDefaultAdminExists, createUser, updateUser, deleteUser, authenticateWithPassword, authenticateWithPin, CreateUserData, UpdateUserData |
-| `ventasSyncService.ts` | 906 | Servicio de sincronización de ventas de la app principal con el servidor | VENTAS_SYNC_STORAGE_KEY, VENTAS_SYNC_BATCH_SIZE, loadVentasSyncState, saveVentasSyncState, resetVentasSyncStateForTests, deriveVentasSyncStatus, generateSaleUid, ensureSalesHaveUids, prepareRestoredSalesWithUids, describeServerRestoreNotice, recordSaleDeletion, markPendingRestore, markPendingSync, buildSyncBatches, connectVentasServer, disconnectVentasServer, reenterVentasServer, syncVentasWithServer, StorageLike, VentasSyncPersistedState, VentasSyncTombstone, PrepareRestoredSalesResult, VentasSyncNetworkOptions, ConnectVentasResult, DisconnectVentasResult, SyncVentasOptions, SyncVentasResult, VentasSyncStatus, VentasSyncServerRole, VentasSyncSalePayload, VentasSyncBatchItem |
+| `ventasSyncService.ts` | 1164 | Servicio de sincronización de ventas de la app principal con el servidor | VENTAS_SYNC_STORAGE_KEY, VENTAS_SYNC_BATCH_SIZE, loadVentasSyncState, saveVentasSyncState, resetVentasSyncStateForTests, deriveVentasSyncStatus, generateSaleUid, ensureSalesHaveUids, prepareRestoredSalesWithUids, describeServerRestoreNotice, recordSaleDeletion, markPendingRestore, markPendingSync, buildSyncBatches, mapDeliveryStatusToShippingStatus, applyServerDeliveryUpdates, connectVentasServer, disconnectVentasServer, reenterVentasServer, syncVentasWithServer, fetchServerDeliveryUpdates, StorageLike, VentasSyncPersistedState, VentasSyncTombstone, PrepareRestoredSalesResult, VentasSyncNetworkOptions, ConnectVentasResult, DisconnectVentasResult, SyncVentasOptions, SyncVentasResult, ServerDeliveryUpdate, FetchServerDeliveryUpdatesResult, VentasSyncStatus, VentasSyncServerRole, VentasSyncSalePayload, VentasSyncBatchItem |
 
 ## `src/utils/`
 

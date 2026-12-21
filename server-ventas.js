@@ -537,6 +537,14 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
       return responder(res, 200, { success: true });
     }
 
+    if (cruda === '/api/ventas/entregas' && metodo === 'GET') {
+      const ventas = await leerVentas();
+      const entregas = ventas
+        .filter((v) => !v.deleted && Boolean(v.entregaActualizadaEn))
+        .map((v) => elegir(v, ['uid', ...CAMPOS_ENTREGA]));
+      return responder(res, 200, entregas);
+    }
+
     if (cruda === '/api/ventas' && metodo === 'GET') {
       const filtro = filtroConsulta(url.searchParams);
       const ventas = await leerVentas();

@@ -3,6 +3,8 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   MapPin,
   Package,
@@ -11,6 +13,7 @@ import {
   Trash2,
   Truck,
   Wrench,
+  XCircle,
 } from 'lucide-react';
 import type { DeliveryStatus } from '../../types';
 import { formatDate } from '../../utils/formatters';
@@ -37,6 +40,7 @@ import {
   DELIVERY_STATUS_OPTIONS,
   MAX_OBSERVACIONES_LENGTH,
   projectRepartoDisplayItem,
+  sortRepartoDisplayItems,
   validateRepartoUpdate,
   type RepartoDisplayItem,
 } from './entregasHelpers';
@@ -58,6 +62,8 @@ export interface RepartoContentProps {
   loading: boolean;
   error: string | null;
   flushingQueue?: boolean;
+  expandedUids?: Record<string, boolean>;
+  onToggleExpand?: (uid: string) => void;
   onDraftChange: (uid: string, patch: Partial<RepartoDraft>) => void;
   onSaveSale: (sale: RepartoDisplayItem) => void;
   onRetryQueue: () => void;
@@ -229,13 +235,18 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
   loading,
   error,
   flushingQueue = false,
+  expandedUids = {},
+  onToggleExpand,
   onDraftChange,
   onSaveSale,
   onRetryQueue,
   onCorrectRejected,
   onDiscardRejected,
 }) => {
-  const displayItems = useMemo(() => sales.map((sale) => projectRepartoDisplayItem(sale)), [sales]);
+  const displayItems = useMemo(
+    () => sortRepartoDisplayItems(sales.map((sale) => projectRepartoDisplayItem(sale))),
+    [sales]
+  );
   const pendingUids = useMemo(() => new Set(pendingItems.map((item) => item.uid)), [pendingItems]);
 
   const getDraft = (item: RepartoDisplayItem): RepartoDraft => {
@@ -354,13 +365,246 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
               const fieldError = fieldErrors[item.uid];
               const feedback = feedbackMessages[item.uid];
               const requiresObs = draft.estadoEntrega === 'Rechazado/Cancelado';
+              const isCollapsible = item.estadoEntrega === 'Entregado' || item.estadoEntrega === 'Rechazado/Cancelado';
+              const isExpanded = !isCollapsible || Boolean(expandedUids[item.uid]);
+              const isDelivered = item.estadoEntrega === 'Entregado';
+
+              if (isCollapsible) {
+                const cardTheme = isDelivered
+                  ? 'bg-emerald-50/70 border-emerald-200 border-l-4 border-l-emerald-500 text-slate-900'
+                  : 'bg-red-50/80 border-red-200 border-l-4 border-l-red-400 text-slate-900';
+
+                return (
+                  <article
+                    key={item.uid || item.id}
+                    data-delivery-state={item.estadoEntrega}
+                    data-collapsed={isExpanded ? 'false' : 'true'}
+                    className={`w-full min-w-0 border rounded-xl shadow-xs overflow-hidden ${cardTheme}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleExpand?.(item.uid)}
+                      aria-expanded={isExpanded}
+                      data-testid="reparto-toggle-expand"
+                      className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                        {isDelivered ? (
+                          <CheckCircle2
+                            data-testid="reparto-status-icon-entregado"
+                            className="w-4 h-4 text-emerald-600 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <XCircle
+                            data-testid="reparto-status-icon-rechazado"
+                            className="w-4 h-4 text-red-600 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="text-xs font-mono font-bold text-slate-900 shrink-0">
+                          {item.id || item.uid}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-900 truncate">
+                          {item.clienteNombreCompleto}
+                        </span>
+                        <span className="text-xs text-slate-700 truncate">· {item.productoResumen}</span>
+                        <span
+                          data-testid="reparto-fecha-entrega"
+                          className="text-xs font-mono font-medium text-slate-700 shrink-0"
+                        >
+                          {item.fechaEntrega ?? '-'}
+                        </span>
+                        {item.isPlantaAndreani && (
+                          <span
+                            data-testid="reparto-planta-andreani-badge"
+                            className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-800 border-indigo-200 shrink-0"
+                          >
+                            A planta Andreani
+                          </span>
+                        )}
+                        {isPendingSync && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-900 border-amber-300 shrink-0">
+                            pendiente de envío
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 shrink-0">
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="px-4 pb-4 pt-3 border-t border-black/10 bg-white/75 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                          <span className="font-mono">Venta: {formatDate(item.fecha)}</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(item.estadoEntrega)}`}
+                          >
+                            {item.estadoEntrega}
+                          </span>
+                        </div>
+
+                        <div className="text-xs text-slate-700 space-y-1.5 break-words">
+                          <p className="flex items-start gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span className="font-medium text-slate-900">{item.direccionEntrega}</span>
+                          </p>
+                          {item.clienteDniCuit && (
+                            <p>
+                              <span className="font-semibold text-slate-500">DNI/CUIT:</span> {item.clienteDniCuit}
+                            </p>
+                          )}
+                          {item.clienteTelefono && (
+                            <p>
+                              <span className="font-semibold text-slate-500">Teléfono:</span> {item.clienteTelefono}
+                            </p>
+                          )}
+                          {item.clienteEmail && (
+                            <p>
+                              <span className="font-semibold text-slate-500">Email:</span> {item.clienteEmail}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="rounded-lg bg-slate-50 border border-slate-100 p-2.5 space-y-1.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                            <Package className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Productos</span>
+                          </p>
+                          <ul className="space-y-1 text-xs text-slate-800">
+                            {item.productos.map((prod, idx) => (
+                              <li key={`${item.uid}-m-prod-${idx}`} className="flex flex-wrap justify-between gap-1">
+                                <span className="break-words min-w-0">
+                                  {prod.nombre}
+                                  {prod.sku ? ` (${prod.sku})` : ''}
+                                </span>
+                                <span className="font-mono font-semibold text-slate-700 shrink-0">
+                                  × {prod.cantidad}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="text-xs text-slate-700 space-y-1 break-words">
+                          <p className="flex flex-wrap items-center gap-1">
+                            <Truck className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                            <span className="font-semibold text-slate-500">Envío:</span>
+                            <span>{item.metodoEnvio || '-'}</span>
+                            {item.numeroSeguimiento && (
+                              <span className="font-mono text-slate-600">({item.numeroSeguimiento})</span>
+                            )}
+                          </p>
+                          <p>
+                            <span className="font-semibold text-slate-500">Método de pago:</span>{' '}
+                            {item.metodoPago || '-'}
+                          </p>
+                          <p>
+                            <span className="font-semibold text-slate-500">Factura:</span> {formatInvoiceDisplay(item)}
+                          </p>
+                          {item.notas && (
+                            <p>
+                              <span className="font-semibold text-slate-500">Notas:</span> {item.notas}
+                            </p>
+                          )}
+                          {item.observaciones && (
+                            <p className={isDelivered ? 'text-slate-700' : 'text-red-900 font-medium'}>
+                              <span className="font-semibold text-slate-500">Observaciones registradas:</span>{' '}
+                              {item.observaciones}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="border-t border-slate-200 pt-3 space-y-2.5">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor={`card-status-${item.uid}`}
+                              className="block text-xs font-semibold text-slate-700"
+                            >
+                              Estado de entrega
+                            </label>
+                            <select
+                              id={`card-status-${item.uid}`}
+                              value={draft.estadoEntrega}
+                              onChange={(e) =>
+                                onDraftChange(item.uid, { estadoEntrega: e.target.value as DeliveryStatus })
+                              }
+                              disabled={isSaving}
+                              className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+                            >
+                              {DELIVERY_STATUS_OPTIONS.map((option) => (
+                                <option key={option} value={option}>
+                                  {option}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor={`card-obs-${item.uid}`}
+                              className="block text-xs font-semibold text-slate-700"
+                            >
+                              Observaciones{requiresObs ? ' *' : ''}
+                            </label>
+                            <textarea
+                              id={`card-obs-${item.uid}`}
+                              rows={2}
+                              maxLength={MAX_OBSERVACIONES_LENGTH}
+                              required={requiresObs}
+                              placeholder={
+                                requiresObs
+                                  ? 'Indicá el motivo del rechazo o cancelación (obligatorio)...'
+                                  : 'Observaciones de la entrega (opcional)...'
+                              }
+                              value={draft.observaciones}
+                              onChange={(e) => onDraftChange(item.uid, { observaciones: e.target.value })}
+                              disabled={isSaving}
+                              className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+                            />
+                          </div>
+
+                          {fieldError && (
+                            <p role="alert" className="text-xs text-red-700 break-words">
+                              {fieldError}
+                            </p>
+                          )}
+
+                          {feedback && (
+                            <p role="status" className="text-xs text-emerald-700 flex items-center gap-1 break-words">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{feedback}</span>
+                            </p>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => onSaveSale(item)}
+                            disabled={isSaving}
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm py-2.5 px-4 transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            <Save className="w-4 h-4" aria-hidden="true" />
+                            <span>{isSaving ? 'Guardando...' : 'Guardar'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              }
 
               return (
                 <article
                   key={item.uid || item.id}
-                  className="w-full min-w-0 bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3"
+                  data-delivery-state="Pendiente"
+                  className="w-full min-w-0 bg-orange-50/70 border border-orange-200 border-l-4 border-l-orange-400 rounded-xl p-4 shadow-xs space-y-3"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-orange-200/70 pb-2.5">
                     <div className="min-w-0">
                       <p className="text-xs font-mono font-semibold text-slate-500 break-words">
                         {item.id || item.uid} · {formatDate(item.fecha)}
@@ -549,10 +793,214 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                   const fieldError = fieldErrors[item.uid];
                   const feedback = feedbackMessages[item.uid];
                   const requiresObs = draft.estadoEntrega === 'Rechazado/Cancelado';
+                  const isCollapsible =
+                    item.estadoEntrega === 'Entregado' || item.estadoEntrega === 'Rechazado/Cancelado';
+                  const isExpanded = !isCollapsible || Boolean(expandedUids[item.uid]);
+                  const isDelivered = item.estadoEntrega === 'Entregado';
+
+                  if (isCollapsible) {
+                    const rowTheme = isDelivered
+                      ? 'bg-emerald-50/70 hover:bg-emerald-50 border-l-4 border-l-emerald-500 text-slate-900'
+                      : 'bg-red-50/80 hover:bg-red-50 border-l-4 border-l-red-400 text-slate-900';
+
+                    return (
+                      <tr
+                        key={item.uid || item.id}
+                        data-delivery-state={item.estadoEntrega}
+                        data-collapsed={isExpanded ? 'false' : 'true'}
+                        className={`transition-colors ${rowTheme}`}
+                      >
+                        <td colSpan={5} className="p-0">
+                          <button
+                            type="button"
+                            onClick={() => onToggleExpand?.(item.uid)}
+                            aria-expanded={isExpanded}
+                            data-testid="reparto-toggle-expand"
+                            className="w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1 flex-wrap">
+                              {isDelivered ? (
+                                <CheckCircle2
+                                  data-testid="reparto-status-icon-entregado"
+                                  className="w-4 h-4 text-emerald-600 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <XCircle
+                                  data-testid="reparto-status-icon-rechazado"
+                                  className="w-4 h-4 text-red-600 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="font-mono font-bold text-slate-900 shrink-0">{item.id || item.uid}</span>
+                              <span className="font-semibold text-slate-900 truncate">
+                                {item.clienteNombreCompleto}
+                              </span>
+                              <span className="text-slate-700 truncate">{item.productoResumen}</span>
+                              <span
+                                data-testid="reparto-fecha-entrega"
+                                className="font-mono font-medium text-slate-700 shrink-0"
+                              >
+                                {item.fechaEntrega ?? '-'}
+                              </span>
+                              {item.isPlantaAndreani && (
+                                <span
+                                  data-testid="reparto-planta-andreani-badge"
+                                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-800 border-indigo-200 shrink-0"
+                                >
+                                  A planta Andreani
+                                </span>
+                              )}
+                              {isPendingSync && (
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-900 border-amber-300 shrink-0">
+                                  pendiente de envío
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getDeliveryBadgeClass(item.estadoEntrega)}`}
+                              >
+                                {item.estadoEntrega}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                                <span>{isExpanded ? 'Ocultar' : 'Ver detalle'}</span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                                )}
+                              </span>
+                            </div>
+                          </button>
+
+                          {isExpanded && (
+                            <div className="px-4 pb-4 pt-3 border-t border-black/10 bg-white/80 grid grid-cols-4 gap-4 align-top">
+                              <div className="space-y-1 break-words">
+                                <div className="font-semibold text-slate-900">{item.clienteNombreCompleto}</div>
+                                <div className="text-slate-500">Venta: {formatDate(item.fecha)}</div>
+                                <div className="font-medium text-slate-800">{item.direccionEntrega}</div>
+                                {item.clienteDniCuit && (
+                                  <div className="text-slate-600">DNI/CUIT: {item.clienteDniCuit}</div>
+                                )}
+                                {item.clienteTelefono && (
+                                  <div className="text-slate-600">Tel: {item.clienteTelefono}</div>
+                                )}
+                                {item.clienteEmail && <div className="text-slate-600">{item.clienteEmail}</div>}
+                              </div>
+
+                              <div className="break-words space-y-1.5">
+                                <ul className="space-y-1">
+                                  {item.productos.map((prod, idx) => (
+                                    <li key={`${item.uid}-t-prod-${idx}`}>
+                                      <span className="font-medium text-slate-800">{prod.nombre}</span>
+                                      {prod.sku && <span className="text-slate-500"> ({prod.sku})</span>}{' '}
+                                      <span className="font-mono font-semibold text-slate-700">×{prod.cantidad}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                {item.notas && <p className="text-slate-500">Notas: {item.notas}</p>}
+                                {item.observaciones && (
+                                  <p className={isDelivered ? 'text-slate-700' : 'text-red-900 font-medium'}>
+                                    <span className="font-semibold text-slate-500">Obs. registradas:</span>{' '}
+                                    {item.observaciones}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="break-words space-y-1">
+                                <div>
+                                  <span className="font-semibold text-slate-500">Envío:</span> {item.metodoEnvio || '-'}
+                                  {item.numeroSeguimiento && (
+                                    <span className="font-mono text-slate-500"> ({item.numeroSeguimiento})</span>
+                                  )}
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-slate-500">Pago:</span> {item.metodoPago || '-'}
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-slate-500">Factura:</span>{' '}
+                                  {formatInvoiceDisplay(item)}
+                                </div>
+                              </div>
+
+                              <div className="space-y-2">
+                                <div>
+                                  <label htmlFor={`table-status-${item.uid}`} className="sr-only">
+                                    Estado de entrega
+                                  </label>
+                                  <select
+                                    id={`table-status-${item.uid}`}
+                                    value={draft.estadoEntrega}
+                                    onChange={(e) =>
+                                      onDraftChange(item.uid, { estadoEntrega: e.target.value as DeliveryStatus })
+                                    }
+                                    disabled={isSaving}
+                                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-60"
+                                  >
+                                    {DELIVERY_STATUS_OPTIONS.map((option) => (
+                                      <option key={option} value={option}>
+                                        {option}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                <div>
+                                  <label htmlFor={`table-obs-${item.uid}`} className="sr-only">
+                                    Observaciones
+                                  </label>
+                                  <textarea
+                                    id={`table-obs-${item.uid}`}
+                                    rows={2}
+                                    maxLength={MAX_OBSERVACIONES_LENGTH}
+                                    required={requiresObs}
+                                    placeholder={
+                                      requiresObs ? 'Observación obligatoria...' : 'Observaciones (opcional)...'
+                                    }
+                                    value={draft.observaciones}
+                                    onChange={(e) => onDraftChange(item.uid, { observaciones: e.target.value })}
+                                    disabled={isSaving}
+                                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none disabled:opacity-60"
+                                  />
+                                </div>
+
+                                {fieldError && (
+                                  <p role="alert" className="text-xs text-red-700 break-words">
+                                    {fieldError}
+                                  </p>
+                                )}
+
+                                {feedback && (
+                                  <p role="status" className="text-xs text-emerald-700 break-words">
+                                    {feedback}
+                                  </p>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => onSaveSale(item)}
+                                  disabled={isSaving}
+                                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3 py-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{isSaving ? 'Guardando...' : 'Guardar'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }
 
                   return (
                     <tr key={item.uid || item.id} className="hover:bg-slate-50/70 align-top">
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td
+                        data-delivery-state="Pendiente"
+                        className="py-3 px-3 whitespace-nowrap bg-orange-50/70 border-l-4 border-l-orange-400"
+                      >
                         <div className="font-mono font-semibold text-slate-900">{item.id || item.uid}</div>
                         <div className="text-slate-500 mt-0.5">{formatDate(item.fecha)}</div>
                         <div className="mt-1.5 flex flex-col gap-1 items-start">
@@ -577,7 +1025,7 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 max-w-[260px] break-words">
+                      <td className="py-3 px-3 max-w-[260px] break-words bg-orange-50/70">
                         <div className="font-semibold text-slate-900">{item.clienteNombreCompleto}</div>
                         <div className="text-slate-600 space-y-0.5 mt-0.5">
                           <div className="font-medium text-slate-800">{item.direccionEntrega}</div>
@@ -587,7 +1035,7 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 max-w-[220px] break-words">
+                      <td className="py-3 px-3 max-w-[220px] break-words bg-orange-50/70">
                         <ul className="space-y-1">
                           {item.productos.map((prod, idx) => (
                             <li key={`${item.uid}-t-prod-${idx}`}>
@@ -600,7 +1048,7 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                         {item.notas && <p className="text-slate-500 mt-1.5">Notas: {item.notas}</p>}
                       </td>
 
-                      <td className="py-3 px-3 max-w-[200px] break-words space-y-1">
+                      <td className="py-3 px-3 max-w-[200px] break-words space-y-1 bg-orange-50/70">
                         <div>
                           <span className="font-semibold text-slate-500">Envío:</span> {item.metodoEnvio || '-'}
                           {item.numeroSeguimiento && (
@@ -615,7 +1063,7 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 min-w-[260px] max-w-[320px]">
+                      <td className="py-3 px-3 min-w-[260px] max-w-[320px] bg-orange-50/70">
                         <div className="space-y-2">
                           <div>
                             <label htmlFor={`table-status-${item.uid}`} className="sr-only">
@@ -728,6 +1176,7 @@ export const RepartoView: React.FC = () => {
 
   const [sales, setSales] = useState<RepartoSale[]>([]);
   const [drafts, setDrafts] = useState<Record<string, RepartoDraft>>({});
+  const [expandedUids, setExpandedUids] = useState<Record<string, boolean>>({});
   const [savingUids, setSavingUids] = useState<Record<string, boolean>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({});
   const [feedbackMessages, setFeedbackMessages] = useState<Record<string, string | null>>({});
@@ -753,6 +1202,7 @@ export const RepartoView: React.FC = () => {
     setUser(null);
     setSales([]);
     setDrafts({});
+    setExpandedUids({});
     setFieldErrors({});
     setFeedbackMessages({});
     setSalesError(null);
@@ -882,10 +1332,15 @@ export const RepartoView: React.FC = () => {
     setUser(null);
     setSales([]);
     setDrafts({});
+    setExpandedUids({});
     setFieldErrors({});
     setFeedbackMessages({});
     setSalesError(null);
     setLoginNotice(null);
+  };
+
+  const handleToggleExpand = (uid: string) => {
+    setExpandedUids((prev) => ({ ...prev, [uid]: !prev[uid] }));
   };
 
   const handleDraftChange = (uid: string, patch: Partial<RepartoDraft>) => {
@@ -944,6 +1399,9 @@ export const RepartoView: React.FC = () => {
 
       if (result.sent) {
         setFeedbackMessages((prev) => ({ ...prev, [sale.uid]: 'Entrega guardada.' }));
+        if (draft.estadoEntrega === 'Entregado' || draft.estadoEntrega === 'Rechazado/Cancelado') {
+          setExpandedUids((prev) => ({ ...prev, [sale.uid]: false }));
+        }
       } else if (result.queued) {
         setFeedbackMessages((prev) => ({
           ...prev,
@@ -1047,6 +1505,8 @@ export const RepartoView: React.FC = () => {
         loading={loadingSales}
         error={salesError}
         flushingQueue={flushingQueue}
+        expandedUids={expandedUids}
+        onToggleExpand={handleToggleExpand}
         onDraftChange={handleDraftChange}
         onSaveSale={(item) => void handleSaveSale(item)}
         onRetryQueue={() => void handleRetryQueue()}

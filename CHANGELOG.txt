@@ -6,7 +6,18 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Serie `FEAT-ENTREGAS` completa, incluyendo `005`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+_(Serie `FEAT-ENTREGAS` completa, incluyendo `006`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+
+## [0.0.39] - 2026-12-21
+
+### feat
+- **FEAT-ENTREGAS-006 (orden y diseño por estado en `/reparto` + sincronización de vuelta de entregas a toda la app):**
+  - **Orden y renglones colapsables en `/reparto` (`RepartoView.tsx`, `entregasHelpers.ts`):** ordenamiento por defecto `Pendiente` → `Entregado` → `Rechazado/Cancelado`; fondo naranja suave (`bg-orange-50/70`) para pendientes desplegadas, fondo verde suave (`bg-emerald-50/70`) para entregadas colapsadas en 1 renglón desplegable, y fondo rojo claro legible (`bg-red-50/80`) al final para rechazadas/canceladas colapsadas. Cada renglón colapsado muestra a simple vista ícono de estado a la izquierda, Nº de venta, cliente, producto (o `"Varios"` si hay más de 1) y fecha de entrega (`DD/MM/YYYY`, sin hora ni datos comerciales), desplegando todos los datos y controles de edición al hacer clic.
+  - **Sincronización de vuelta hacia SalesHub (`server-ventas.js`, `ventasSyncService.ts`, `useVentasSync.ts`):** nuevo endpoint `GET /api/ventas/entregas` (`ADMIN`/`OPERADOR`) y pull automático al abrir, tras sincronizar, al volver a la pestaña (`visibilitychange`/`focus`) y desde el indicador de cabecera sin disparar bucles de re-subida. Mapeo determinístico de `estadoEnvio`: `Entregado` + `Transporte propio` → `"Entregado"`, `Entregado` + `Transporte propio a planta Andreani` → `"Enviado"` (preservando el seguimiento Andreani posterior), `Rechazado/Cancelado` → `"No entregado"`, `Pendiente` → `"Pendiente"`.
+  - **Refresco rápido en `/vista-entregas` (`VistaEntregasView.tsx`):** botón accesible `"Actualizar"` (manteniendo vista de solo lectura) y actualización automática al recuperar visibilidad la pestaña.
+
+### test
+- **Suite `FEAT-ENTREGAS-006`:** 21 tests dedicados (`src/__tests__/featEntregas006.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-007`, `AC-001..AC-008`) contra servidor real y renderizado UI (total: 37 suites / 469 tests).
 
 ## [0.0.38] - 2026-12-19
 

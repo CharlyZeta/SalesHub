@@ -8,7 +8,7 @@
  * - Almacenamiento y `fetch` inyectables para pruebas unitarias y de integración.
  */
 
-import type { Sale } from '../types';
+import type { DeliveryStatus, Sale, ShippingStatus } from '../types';
 import { notifyServerSessionActive } from './serverSessionPause';
 
 export const VENTAS_SYNC_STORAGE_KEY = 'saleshub_ventas_sync_v1';
@@ -88,6 +88,23 @@ export interface SyncVentasResult {
   batchesSent: number;
   restored: boolean;
   error?: string;
+}
+
+export interface ServerDeliveryUpdate {
+  uid: string;
+  estadoEntrega?: DeliveryStatus;
+  observaciones?: string;
+  entregaActualizadaEn: string;
+  entregaPor?: string;
+}
+
+export interface FetchServerDeliveryUpdatesResult {
+  ok: boolean;
+  status: VentasSyncStatus;
+  updates: ServerDeliveryUpdate[];
+  statusCode?: number;
+  error?: string;
+  state: VentasSyncPersistedState;
 }
 
 const DELIVERY_AND_INTERNAL_FIELDS = [
@@ -901,5 +918,246 @@ export async function syncVentasWithServer({
     sentCount,
     batchesSent,
     restored,
+  };
+}
+
+function isPlantaAndreaniShippingMethod(metodoEnvio?: string | null): boolean {
+  const normalized = String(metodoEnvio ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
+  return normalized === 'transporte propio a planta andreani';
+}
+
+/**
+ * Mapeo determinístico de `estadoEntrega` (reparto) a `estadoEnvio` (SalesHub)
+ * (FEAT-ENTREGAS-006 BR-005, AF-01..AF-03, AC-005, AC-006).
+ */
+export function mapDeliveryStatusToShippingStatus(
+  estadoEntrega: DeliveryStatus | undefined,
+  metodoEnvio?: string | null
+): ShippingStatus | null {
+  if (estadoEntrega === 'Entregado') {
+    return isPlantaAndreaniShippingMethod(metodoEnvio) ? 'Enviado' : 'Entregado';
+  }
+  if (estadoEntrega === 'Rechazado/Cancelado') {
+    return 'No entregado';
+  }
+  if (estadoEntrega === 'Pendiente') {
+    return 'Pendiente';
+  }
+  return null;
+}
+
+/**
+ * Aplica marcas de entrega provenientes de `GET /api/ventas/entregas` sobre el listado local
+ * sin retroceder a marcas más viejas ni pisar avances posteriores del seguimiento Andreani
+ * cuando la marca del servidor ya fue aplicada previamente (FEAT-ENTREGAS-006 BR-005, AC-005..AC-007).
+ */
+export function applyServerDeliveryUpdates(
+  sales: Sale[],
+  updates: readonly ServerDeliveryUpdate[]
+): { sales: Sale[]; changedCount: number } {
+  const updatesByUid = new Map<string, ServerDeliveryUpdate>();
+  for (const update of updates) {
+    const uid = typeof update?.uid === 'string' ? update.uid.trim() : '';
+    const updatedAt = typeof update?.entregaActualizadaEn === 'string' ? update.entregaActualizadaEn.trim() : '';
+    if (!uid || !updatedAt) continue;
+    updatesByUid.set(uid, {
+      ...update,
+      uid,
+      entregaActualizadaEn: updatedAt,
+    });
+  }
+
+  if (updatesByUid.size === 0) {
+    return { sales, changedCount: 0 };
+  }
+
+  let changedCount = 0;
+  const nextSales = sales.map((sale) => {
+    const uid = typeof sale.uid === 'string' ? sale.uid.trim() : '';
+    if (!uid) return sale;
+    const update = updatesByUid.get(uid);
+    if (!update) return sale;
+
+    const serverMs = Date.parse(update.entregaActualizadaEn);
+    const localMs = sale.entregaActualizadaEn ? Date.parse(sale.entregaActualizadaEn) : NaN;
+
+    if (Number.isFinite(localMs) && Number.isFinite(serverMs) && serverMs < localMs) {
+      return sale;
+    }
+
+    const isNewerServerMark =
+      !sale.entregaActualizadaEn || (Number.isFinite(serverMs) && (!Number.isFinite(localMs) || serverMs > localMs));
+
+    const nextShippingStatus = mapDeliveryStatusToShippingStatus(update.estadoEntrega, sale.metodoEnvio);
+    const nextEstadoEntrega = update.estadoEntrega !== undefined ? update.estadoEntrega : sale.estadoEntrega;
+    const nextObservaciones = update.observaciones !== undefined ? update.observaciones : sale.observaciones;
+    const nextEntregaActualizadaEn = update.entregaActualizadaEn;
+    const nextEntregaPor = update.entregaPor !== undefined ? update.entregaPor : sale.entregaPor;
+
+    const shouldUpdateShippingStatus =
+      nextShippingStatus !== null && (isNewerServerMark || sale.estadoEntrega !== update.estadoEntrega);
+    const nextEstadoEnvio = shouldUpdateShippingStatus ? nextShippingStatus : sale.estadoEnvio;
+
+    const changed =
+      nextEstadoEntrega !== sale.estadoEntrega ||
+      nextObservaciones !== sale.observaciones ||
+      nextEntregaActualizadaEn !== sale.entregaActualizadaEn ||
+      nextEntregaPor !== sale.entregaPor ||
+      nextEstadoEnvio !== sale.estadoEnvio;
+
+    if (!changed) {
+      return sale;
+    }
+
+    changedCount += 1;
+    return {
+      ...sale,
+      estadoEntrega: nextEstadoEntrega,
+      observaciones: nextObservaciones,
+      entregaActualizadaEn: nextEntregaActualizadaEn,
+      entregaPor: nextEntregaPor,
+      estadoEnvio: nextEstadoEnvio,
+    };
+  });
+
+  return {
+    sales: changedCount > 0 ? nextSales : sales,
+    changedCount,
+  };
+}
+
+function parseServerDeliveryUpdates(raw: unknown): ServerDeliveryUpdate[] {
+  if (!Array.isArray(raw)) return [];
+  const updates: ServerDeliveryUpdate[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const uid = typeof obj.uid === 'string' ? obj.uid.trim() : '';
+    const entregaActualizadaEn = typeof obj.entregaActualizadaEn === 'string' ? obj.entregaActualizadaEn.trim() : '';
+    if (!uid || !entregaActualizadaEn) continue;
+
+    const estadoEntrega =
+      obj.estadoEntrega === 'Pendiente' ||
+      obj.estadoEntrega === 'Entregado' ||
+      obj.estadoEntrega === 'Rechazado/Cancelado'
+        ? obj.estadoEntrega
+        : undefined;
+    const observaciones = typeof obj.observaciones === 'string' ? obj.observaciones : undefined;
+    const entregaPor = typeof obj.entregaPor === 'string' ? obj.entregaPor : undefined;
+
+    updates.push({
+      uid,
+      estadoEntrega,
+      observaciones,
+      entregaActualizadaEn,
+      entregaPor,
+    });
+  }
+  return updates;
+}
+
+/**
+ * Consulta `GET /api/ventas/entregas` en el servidor para traer las marcas de reparto
+ * (FEAT-ENTREGAS-006 BR-004, BR-006, AF-05, AC-007).
+ */
+export async function fetchServerDeliveryUpdates(
+  options: VentasSyncNetworkOptions = {}
+): Promise<FetchServerDeliveryUpdatesResult> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const storage = options.storage;
+  const current = loadVentasSyncState(storage);
+
+  if (!current.connected) {
+    return {
+      ok: false,
+      status: 'sin conectar',
+      updates: [],
+      state: current,
+    };
+  }
+
+  let res: Response;
+  try {
+    res = await fetchImpl('/api/ventas/entregas', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+  } catch (err) {
+    const error = formatNetworkError(err);
+    const latest = loadVentasSyncState(storage);
+    const saved = saveVentasSyncState(
+      {
+        ...latest,
+        pendingSync: true,
+        lastError: error,
+      },
+      storage
+    );
+    return {
+      ok: false,
+      status: deriveVentasSyncStatus(saved, false),
+      updates: [],
+      error,
+      state: saved,
+    };
+  }
+
+  if (res.status === 401) {
+    const error = await parseErrorMessage(res, 'Sesión vencida en el servidor');
+    const latest = loadVentasSyncState(storage);
+    const saved = saveVentasSyncState(
+      {
+        ...latest,
+        sessionRequired: true,
+        lastError: error,
+      },
+      storage
+    );
+    return {
+      ok: false,
+      status: deriveVentasSyncStatus(saved, false),
+      updates: [],
+      statusCode: 401,
+      error,
+      state: saved,
+    };
+  }
+
+  if (!res.ok) {
+    const error = await parseErrorMessage(res, `Error del servidor (HTTP ${res.status})`);
+    const latest = loadVentasSyncState(storage);
+    const saved = saveVentasSyncState(
+      {
+        ...latest,
+        pendingSync: true,
+        lastError: error,
+      },
+      storage
+    );
+    return {
+      ok: false,
+      status: deriveVentasSyncStatus(saved, false),
+      updates: [],
+      statusCode: res.status,
+      error,
+      state: saved,
+    };
+  }
+
+  const raw = await res.json().catch(() => null);
+  const updates = parseServerDeliveryUpdates(raw);
+  const latest = loadVentasSyncState(storage);
+
+  return {
+    ok: true,
+    status: deriveVentasSyncStatus(latest, false),
+    updates,
+    statusCode: res.status,
+    state: latest,
   };
 }

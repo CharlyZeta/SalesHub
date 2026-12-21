@@ -95,7 +95,8 @@ export interface RepartoDisplayProduct {
 
 /**
  * Campos estrictamente permitidos para renderizar en `/reparto` (BR-003, AC-003).
- * Excluye precios, descuentos, subtotales, totales, pagos, saldo y fecha/hora de entrega.
+ * Excluye precios, descuentos, subtotales, totales, pagos, saldo y el timestamp ISO crudo `entregaActualizadaEn`.
+ * Incluye `fechaEntrega` (solo fecha DD/MM/YYYY en zona Buenos Aires, sin hora) y `productoResumen`.
  */
 export interface RepartoDisplayItem {
   uid: string;
@@ -107,6 +108,7 @@ export interface RepartoDisplayItem {
   clienteEmail: string;
   direccionEntrega: string;
   productos: RepartoDisplayProduct[];
+  productoResumen: string;
   metodoEnvio: string;
   isPlantaAndreani: boolean;
   numeroSeguimiento: string;
@@ -116,6 +118,60 @@ export interface RepartoDisplayItem {
   numeroFactura: string;
   estadoEntrega: DeliveryStatus;
   observaciones: string;
+  fechaEntrega: string | null;
+}
+
+const DELIVERY_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+/** Formatea un timestamp ISO válido como DD/MM/YYYY en zona America/Argentina/Buenos_Aires (sin hora). */
+export function formatDeliveryDateOnly(iso?: string | null): string | null {
+  if (typeof iso !== 'string' || !iso.trim()) {
+    return null;
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const parts = DELIVERY_DATE_FORMATTER.formatToParts(date);
+  const day = parts.find((p) => p.type === 'day')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const year = parts.find((p) => p.type === 'year')?.value;
+  if (!day || !month || !year) {
+    return null;
+  }
+  return `${day}/${month}/${year}`;
+}
+
+/** Resumen compacto de productos para filas colapsadas en `/reparto` (BR-003, AF-04, AC-003). */
+export function formatRepartoProductSummary(productos: readonly Pick<RepartoDisplayProduct, 'nombre'>[]): string {
+  if (!productos || productos.length === 0) {
+    return 'Sin productos';
+  }
+  if (productos.length === 1) {
+    const trimmed = String(productos[0]?.nombre ?? '').trim();
+    return trimmed || 'Producto';
+  }
+  return 'Varios';
+}
+
+const DELIVERY_SORT_RANK: Record<DeliveryStatus, number> = {
+  Pendiente: 0,
+  Entregado: 1,
+  'Rechazado/Cancelado': 2,
+};
+
+/** Orden estable por estado en `/reparto`: Pendiente -> Entregado -> Rechazado/Cancelado (BR-001, AC-001). */
+export function sortRepartoDisplayItems<T extends Pick<RepartoDisplayItem, 'estadoEntrega'>>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => {
+    const rankA = DELIVERY_SORT_RANK[a.estadoEntrega] ?? 0;
+    const rankB = DELIVERY_SORT_RANK[b.estadoEntrega] ?? 0;
+    return rankA - rankB;
+  });
 }
 
 export function resolveEntryRoute(pathname: string): EntryRoute {
@@ -213,6 +269,7 @@ export function projectRepartoDisplayItem(sale: RepartoSale): RepartoDisplayItem
     clienteEmail: String(sale.clienteEmail ?? '').trim(),
     direccionEntrega: formatDeliveryAddress(sale),
     productos,
+    productoResumen: formatRepartoProductSummary(productos),
     metodoEnvio,
     isPlantaAndreani: isPlantaAndreaniMethod(metodoEnvio),
     numeroSeguimiento: String(sale.numeroSeguimiento ?? '').trim(),
@@ -222,5 +279,6 @@ export function projectRepartoDisplayItem(sale: RepartoSale): RepartoDisplayItem
     numeroFactura: String(sale.numeroFactura ?? '').trim(),
     estadoEntrega: normalizeDeliveryStatus(sale.estadoEntrega),
     observaciones: String(sale.observaciones ?? ''),
+    fechaEntrega: formatDeliveryDateOnly(sale.entregaActualizadaEn),
   };
 }

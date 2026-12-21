@@ -1,5 +1,16 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { AlertCircle, Calendar, ChevronLeft, ChevronRight, DollarSign, Package, Search, Truck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  DollarSign,
+  Package,
+  RefreshCw,
+  Search,
+  Truck,
+  X,
+} from 'lucide-react';
 import type { Sale } from '../../types';
 import { formatCurrency, formatDate, getCurrentMonthISO, getMonthYearLabel } from '../../utils/formatters';
 import {
@@ -40,6 +51,8 @@ export interface VistaEntregasContentProps {
   onSearchQueryChange: (query: string) => void;
   onSearchSubmit: (query: string) => void;
   onClearSearch: () => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 function getDeliveryBadgeClass(badge: VistaDeliveryBadge): string {
@@ -75,6 +88,8 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
   onSearchQueryChange,
   onSearchSubmit,
   onClearSearch,
+  onRefresh,
+  refreshing = false,
 }) => {
   const monthInputId = useId();
   const searchInputId = useId();
@@ -203,9 +218,21 @@ export const VistaEntregasContent: React.FC<VistaEntregasContentProps> = ({
         </form>
       </section>
 
-      {/* Filtro por estado de entrega (BR-006) */}
+      {/* Filtro por estado de entrega (BR-006) y actualización manual (FEAT-ENTREGAS-006 BR-007) */}
       <section className="bg-white border border-slate-200 rounded-xl p-3 sm:px-4 shadow-xs flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Estado de entrega</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Estado de entrega</span>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing || loading}
+            data-testid="vista-entregas-refresh"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Actualizar</span>
+          </button>
+        </div>
         <div
           role="group"
           aria-label="Filtrar por estado de entrega"
@@ -549,6 +576,21 @@ export const VistaEntregasView: React.FC = () => {
     void loadSales(selectedMonth, activeSearchTerm);
   }, [isAuthorized, selectedMonth, activeSearchTerm, loadSales]);
 
+  useEffect(() => {
+    if (!isAuthorized || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+      return;
+    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadSales(selectedMonth, activeSearchTerm);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isAuthorized, selectedMonth, activeSearchTerm, loadSales]);
+
   const handleLogin = async (usuario: string, password: string) => {
     const loggedUser = await loginServer(usuario, password);
     setLoginNotice(null);
@@ -637,8 +679,6 @@ export const VistaEntregasView: React.FC = () => {
         subtitle="Vista de solo lectura"
         user={user}
         onLogout={handleLogout}
-        onRefresh={() => void loadSales(selectedMonth, activeSearchTerm)}
-        refreshing={loadingSales}
       />
       <VistaEntregasContent
         sales={sales}
@@ -655,6 +695,8 @@ export const VistaEntregasView: React.FC = () => {
         onSearchQueryChange={setSearchQuery}
         onSearchSubmit={handleSearchSubmit}
         onClearSearch={handleClearSearch}
+        onRefresh={() => void loadSales(selectedMonth, activeSearchTerm)}
+        refreshing={loadingSales}
       />
     </div>
   );
