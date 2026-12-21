@@ -26,6 +26,7 @@ import {
   logoutServer,
   patchRepartoVenta,
   type EntregasSessionUser,
+  type RepartoHistoryDays,
   type RepartoSale,
 } from '../../services/entregasApi';
 import {
@@ -37,9 +38,15 @@ import {
   type RepartoQueueItem,
 } from '../../services/repartoQueue';
 import {
+  DEFAULT_REPARTO_HISTORY_DAYS,
   DELIVERY_STATUS_OPTIONS,
+  formatRepartoHistoryLabel,
+  loadRepartoHistoryDays,
   MAX_OBSERVACIONES_LENGTH,
+  parseRepartoHistoryDays,
   projectRepartoDisplayItem,
+  REPARTO_HISTORY_OPTIONS,
+  saveRepartoHistoryDays,
   sortRepartoDisplayItems,
   validateRepartoUpdate,
   type RepartoDisplayItem,
@@ -63,6 +70,8 @@ export interface RepartoContentProps {
   error: string | null;
   flushingQueue?: boolean;
   expandedUids?: Record<string, boolean>;
+  historyDays?: RepartoHistoryDays;
+  onHistoryDaysChange?: (days: RepartoHistoryDays) => void;
   onToggleExpand?: (uid: string) => void;
   onDraftChange: (uid: string, patch: Partial<RepartoDraft>) => void;
   onSaveSale: (sale: RepartoDisplayItem) => void;
@@ -236,6 +245,8 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
   error,
   flushingQueue = false,
   expandedUids = {},
+  historyDays,
+  onHistoryDaysChange,
   onToggleExpand,
   onDraftChange,
   onSaveSale,
@@ -243,6 +254,18 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
   onCorrectRejected,
   onDiscardRejected,
 }) => {
+  const showHistorySelector = historyDays !== undefined || onHistoryDaysChange !== undefined;
+  const effectiveHistoryDays = parseRepartoHistoryDays(historyDays ?? DEFAULT_REPARTO_HISTORY_DAYS);
+  const historyOptions = useMemo(() => {
+    if (REPARTO_HISTORY_OPTIONS.some((option) => option.value === effectiveHistoryDays)) {
+      return REPARTO_HISTORY_OPTIONS;
+    }
+    return [
+      ...REPARTO_HISTORY_OPTIONS,
+      { value: effectiveHistoryDays, label: formatRepartoHistoryLabel(effectiveHistoryDays) },
+    ];
+  }, [effectiveHistoryDays]);
+
   const displayItems = useMemo(
     () => sortRepartoDisplayItems(sales.map((sale) => projectRepartoDisplayItem(sale))),
     [sales]
@@ -329,6 +352,45 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
         </section>
       )}
 
+      {/* Barra de resumen y ventana configurable de historial de cerradas (FEAT-ENTREGAS-007) */}
+      {showHistorySelector && (
+        <section
+          aria-label="Ventana de historial de entregas"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs min-w-0"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900 break-words">
+              Entregas en reparto
+              <span className="ml-2 text-xs font-medium text-slate-500">
+                ({displayItems.length} {displayItems.length === 1 ? 'registro' : 'registros'})
+              </span>
+            </p>
+            <p className="text-xs text-slate-500 break-words">
+              Pendientes sin límite · Cerradas: {formatRepartoHistoryLabel(effectiveHistoryDays).toLowerCase()}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label htmlFor="reparto-history-days" className="text-xs font-medium text-slate-700 whitespace-nowrap">
+              Historial de cerradas
+            </label>
+            <select
+              id="reparto-history-days"
+              data-testid="reparto-history-days"
+              value={String(effectiveHistoryDays)}
+              onChange={(e) => onHistoryDaysChange?.(parseRepartoHistoryDays(e.target.value))}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none cursor-pointer"
+            >
+              {historyOptions.map((option) => (
+                <option key={String(option.value)} value={String(option.value)}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -349,7 +411,8 @@ export const RepartoContent: React.FC<RepartoContentProps> = ({
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-1">
           <p className="text-base font-semibold text-slate-700">No hay entregas para mostrar</p>
           <p className="text-xs text-slate-500">
-            Aquí aparecen las entregas pendientes y las registradas hoy para Transporte propio.
+            Aquí aparecen las entregas pendientes y las cerradas (
+            {formatRepartoHistoryLabel(effectiveHistoryDays).toLowerCase()}) para Transporte propio y planta Andreani.
           </p>
         </div>
       )}
@@ -1175,6 +1238,7 @@ export const RepartoView: React.FC = () => {
   const [sessionError, setSessionError] = useState<string | null>(null);
 
   const [sales, setSales] = useState<RepartoSale[]>([]);
+  const [historyDays, setHistoryDays] = useState<RepartoHistoryDays>(() => loadRepartoHistoryDays());
   const [drafts, setDrafts] = useState<Record<string, RepartoDraft>>({});
   const [expandedUids, setExpandedUids] = useState<Record<string, boolean>>({});
   const [savingUids, setSavingUids] = useState<Record<string, boolean>>({});
@@ -1235,11 +1299,11 @@ export const RepartoView: React.FC = () => {
   }, []);
 
   const refreshSales = useCallback(
-    async (usuario: string) => {
+    async (usuario: string, dias: RepartoHistoryDays) => {
       setLoadingSales(true);
       setSalesError(null);
       try {
-        const data = await fetchRepartoVentas();
+        const data = await fetchRepartoVentas(undefined, dias);
         const currentQueue = loadRepartoQueue();
         setQueueItems(currentQueue);
         const pendingForUser = currentQueue.filter((item) => item.usuario === usuario && item.status === 'pending');
@@ -1291,13 +1355,13 @@ export const RepartoView: React.FC = () => {
     (async () => {
       const stillLoggedIn = await flushForUser(user.usuario);
       if (!cancelled && stillLoggedIn) {
-        await refreshSales(user.usuario);
+        await refreshSales(user.usuario, historyDays);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isAuthorized, user, flushForUser, refreshSales]);
+  }, [isAuthorized, user, historyDays, flushForUser, refreshSales]);
 
   useEffect(() => {
     if (!isAuthorized || !user) return;
@@ -1305,7 +1369,7 @@ export const RepartoView: React.FC = () => {
       void (async () => {
         const stillLoggedIn = await flushForUser(user.usuario);
         if (stillLoggedIn) {
-          await refreshSales(user.usuario);
+          await refreshSales(user.usuario, historyDays);
         }
       })();
     };
@@ -1313,7 +1377,7 @@ export const RepartoView: React.FC = () => {
     return () => {
       window.removeEventListener('online', handleOnline);
     };
-  }, [isAuthorized, user, flushForUser, refreshSales]);
+  }, [isAuthorized, user, historyDays, flushForUser, refreshSales]);
 
   const handleLogin = async (usuario: string, password: string) => {
     const loggedUser = await loginServer(usuario, password);
@@ -1337,6 +1401,12 @@ export const RepartoView: React.FC = () => {
     setFeedbackMessages({});
     setSalesError(null);
     setLoginNotice(null);
+  };
+
+  const handleHistoryDaysChange = (nextDays: RepartoHistoryDays) => {
+    const normalized = parseRepartoHistoryDays(nextDays);
+    saveRepartoHistoryDays(normalized);
+    setHistoryDays(normalized);
   };
 
   const handleToggleExpand = (uid: string) => {
@@ -1427,7 +1497,7 @@ export const RepartoView: React.FC = () => {
     if (!user) return;
     const stillLoggedIn = await flushForUser(user.usuario);
     if (stillLoggedIn) {
-      await refreshSales(user.usuario);
+      await refreshSales(user.usuario, historyDays);
     }
   };
 
@@ -1437,7 +1507,7 @@ export const RepartoView: React.FC = () => {
     setQueueItems(loadRepartoQueue());
     const stillLoggedIn = await flushForUser(user.usuario);
     if (stillLoggedIn) {
-      await refreshSales(user.usuario);
+      await refreshSales(user.usuario, historyDays);
     }
   };
 
@@ -1488,10 +1558,10 @@ export const RepartoView: React.FC = () => {
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900">
       <EntregasHeader
         title="Panel de Reparto"
-        subtitle="Transporte propio · Entregas pendientes y de hoy"
+        subtitle={`Transporte propio · Pendientes y cerradas (${formatRepartoHistoryLabel(historyDays).toLowerCase()})`}
         user={user}
         onLogout={handleLogout}
-        onRefresh={() => void refreshSales(user.usuario)}
+        onRefresh={() => void refreshSales(user.usuario, historyDays)}
         refreshing={loadingSales}
       />
       <RepartoContent
@@ -1506,6 +1576,8 @@ export const RepartoView: React.FC = () => {
         error={salesError}
         flushingQueue={flushingQueue}
         expandedUids={expandedUids}
+        historyDays={historyDays}
+        onHistoryDaysChange={handleHistoryDaysChange}
         onToggleExpand={handleToggleExpand}
         onDraftChange={handleDraftChange}
         onSaveSale={(item) => void handleSaveSale(item)}

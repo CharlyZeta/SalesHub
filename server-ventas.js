@@ -105,19 +105,27 @@ const normalizar = (texto) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-const METODOS_REPARTO = new Set(['transporte propio', 'transporte propio a planta andreani']);
+const METODO_PLANTA_ANDREANI = 'transporte propio a planta andreani';
+const METODOS_REPARTO = new Set(['transporte propio', METODO_PLANTA_ANDREANI]);
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
-const esMetodoReparto = (metodoEnvio) => METODOS_REPARTO.has(normalizar(metodoEnvio).trim());
+const normalizarClave = (texto) => normalizar(texto).replace(/\s+/g, ' ').trim();
 
-function estadoEnvioEsPendiente(estadoEnvio) {
+const esMetodoReparto = (metodoEnvio) => METODOS_REPARTO.has(normalizarClave(metodoEnvio));
+
+function estadoEnvioEsPendiente(estadoEnvio, metodoEnvio) {
   if (estadoEnvio === undefined || estadoEnvio === null || String(estadoEnvio).trim() === '') {
     return true;
   }
-  return normalizar(estadoEnvio).trim() === 'pendiente';
+  const estado = normalizarClave(estadoEnvio);
+  if (estado === 'pendiente') {
+    return true;
+  }
+  return normalizarClave(metodoEnvio) === METODO_PLANTA_ANDREANI && estado === 'pendiente de ingreso';
 }
 
 const requiereRepartoPropio = (venta) =>
-  esMetodoReparto(venta?.metodoEnvio) && estadoEnvioEsPendiente(venta?.estadoEnvio);
+  esMetodoReparto(venta?.metodoEnvio) && estadoEnvioEsPendiente(venta?.estadoEnvio, venta?.metodoEnvio);
 
 function normalizarEntregaParaLectura(venta) {
   if (venta.entregaActualizadaEn) return venta;
@@ -178,10 +186,44 @@ function vistaReparto(venta) {
   return proyectada;
 }
 
-function enListaReparto(venta, hoy) {
+function utcDia(ymd) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return Number.NaN;
+  const [y, m, d] = ymd.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function parsearDiasReparto(params) {
+  const valores = params.getAll('dias');
+  if (valores.length === 0) return 1;
+  if (valores.length > 1) {
+    throw new ErrorHttp(400, 'Parámetro dias inválido: indicá un entero entre 1 y 365 o "todos"');
+  }
+  const crudo = String(valores[0] ?? '')
+    .trim()
+    .toLowerCase();
+  if (crudo === 'todos') return 'todos';
+  if (/^\d+$/.test(crudo)) {
+    const dias = Number.parseInt(crudo, 10);
+    if (dias >= 1 && dias <= 365) return dias;
+  }
+  throw new ErrorHttp(400, 'Parámetro dias inválido: indicá un entero entre 1 y 365 o "todos"');
+}
+
+function dentroDeVentanaDias(fechaYmd, hoyYmd, dias) {
+  if (!fechaYmd) return false;
+  if (dias === 'todos') return true;
+  const hoyUtc = utcDia(hoyYmd);
+  const fechaUtc = utcDia(fechaYmd);
+  if (Number.isNaN(hoyUtc) || Number.isNaN(fechaUtc)) return false;
+  const diffDias = Math.round((hoyUtc - fechaUtc) / MS_POR_DIA);
+  return diffDias >= 0 && diffDias < dias;
+}
+
+function enListaReparto(venta, hoy, dias = 1) {
   if (venta.deleted || !esMetodoReparto(venta.metodoEnvio)) return false;
   if (venta.entregaActualizadaEn) {
-    return venta.estadoEntrega === 'Pendiente' || diaBuenosAires(venta.entregaActualizadaEn) === hoy;
+    if (venta.estadoEntrega === 'Pendiente') return true;
+    return dentroDeVentanaDias(diaBuenosAires(venta.entregaActualizadaEn), hoy, dias);
   }
   return requiereRepartoPropio(venta);
 }
@@ -552,9 +594,25 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     }
 
     if (cruda === '/api/reparto/ventas' && metodo === 'GET') {
+      const dias = parsearDiasReparto(url.searchParams);
       const ventas = await leerVentas();
       const hoy = diaBuenosAires(now());
-      return responder(res, 200, ventas.filter((v) => enListaReparto(v, hoy)).map(vistaReparto));
+      const elegibles = ventas.filter((v) => enListaReparto(v, hoy, dias));
+      const pendientes = [];
+      const cerradas = [];
+      for (const venta of elegibles) {
+        if (venta.entregaActualizadaEn && venta.estadoEntrega !== 'Pendiente') {
+          cerradas.push(venta);
+        } else {
+          pendientes.push(venta);
+        }
+      }
+      cerradas.sort((a, b) => {
+        const tsA = Date.parse(a.entregaActualizadaEn);
+        const tsB = Date.parse(b.entregaActualizadaEn);
+        return (Number.isNaN(tsB) ? 0 : tsB) - (Number.isNaN(tsA) ? 0 : tsA);
+      });
+      return responder(res, 200, [...pendientes, ...cerradas].map(vistaReparto));
     }
 
     const patch = /^\/api\/reparto\/ventas\/([^/]+)$/.exec(cruda);

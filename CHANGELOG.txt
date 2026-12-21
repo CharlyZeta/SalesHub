@@ -6,7 +6,17 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Serie `FEAT-ENTREGAS` completa, incluyendo `006`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+_(Serie `FEAT-ENTREGAS` completa, incluyendo `007`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+
+## [0.0.40] - 2026-12-21
+
+### feat
+- **FEAT-ENTREGAS-007 (ventana configurable de historial en `/reparto` y soporte `"Pendiente de ingreso"` para planta Andreani):**
+  - **Ventana configurable en servidor y UI (`server-ventas.js`, `entregasApi.ts`, `entregasHelpers.ts`, `RepartoView.tsx`):** `GET /api/reparto/ventas` acepta `?dias=<1..365|todos>` (retrocompatible con `1` día si se omite; `400` ante valores inválidos) filtrando entregas cerradas por días calendario en `America/Argentina/Buenos_Aires`, ordenadas de más reciente a más antigua mientras las `Pendiente` aparecen siempre sin límite de antigüedad. En `/reparto` se incorpora selector accesible con **`Últimos 7 días`** por defecto (`Solo hoy`, `Últimos 7 días`, `Últimos 15 días`, `Últimos 30 días`, `Últimos 60 días`, `Últimos 90 días`, `Todas`) persistido en `localStorage` (`sh_reparto_history_days_v1`).
+  - **Soporte `"Pendiente de ingreso"` en envío híbrido (`server-ventas.js`):** `"Transporte propio a planta Andreani"` ingresa a `/reparto` tanto en `"Pendiente"` como en `"Pendiente de ingreso"`, manteniendo excluido el método `"Andreani"` estándar (retiro en local).
+
+### test
+- **Suite `FEAT-ENTREGAS-007`:** 17 tests dedicados (`src/__tests__/featEntregas007.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-005`, `AC-001..AC-006`) contra servidor real y renderizado UI (total: 38 suites / 486 tests).
 
 ## [0.0.39] - 2026-12-21
 

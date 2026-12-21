@@ -1,5 +1,7 @@
 import type { DeliveryStatus, Sale } from '../../types';
-import type { RepartoSale } from '../../services/entregasApi';
+import type { RepartoHistoryDays, RepartoSale } from '../../services/entregasApi';
+
+export type { RepartoHistoryDays };
 
 export type EntryRoute = 'vista-entregas' | 'reparto' | 'app';
 
@@ -22,6 +24,75 @@ export interface VistaDeliveryBadge {
 }
 
 export const MAX_OBSERVACIONES_LENGTH = 1000;
+
+export const DEFAULT_REPARTO_HISTORY_DAYS: RepartoHistoryDays = 7;
+
+export const REPARTO_HISTORY_STORAGE_KEY = 'sh_reparto_history_days_v1';
+
+export const REPARTO_HISTORY_OPTIONS: readonly { value: RepartoHistoryDays; label: string }[] = [
+  { value: 1, label: 'Solo hoy' },
+  { value: 7, label: 'Últimos 7 días' },
+  { value: 15, label: 'Últimos 15 días' },
+  { value: 30, label: 'Últimos 30 días' },
+  { value: 60, label: 'Últimos 60 días' },
+  { value: 90, label: 'Últimos 90 días' },
+  { value: 'todos', label: 'Todas' },
+];
+
+export function parseRepartoHistoryDays(raw: unknown): RepartoHistoryDays {
+  if (typeof raw === 'number') {
+    if (Number.isInteger(raw) && raw >= 1 && raw <= 365) {
+      return raw;
+    }
+    return DEFAULT_REPARTO_HISTORY_DAYS;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim().toLowerCase();
+    if (trimmed === 'todos') {
+      return 'todos';
+    }
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number.parseInt(trimmed, 10);
+      if (parsed >= 1 && parsed <= 365) {
+        return parsed;
+      }
+    }
+  }
+  return DEFAULT_REPARTO_HISTORY_DAYS;
+}
+
+export function loadRepartoHistoryDays(storage?: Pick<Storage, 'getItem'> | null): RepartoHistoryDays {
+  try {
+    const target = storage === undefined ? (typeof window !== 'undefined' ? window.localStorage : null) : storage;
+    if (!target) {
+      return DEFAULT_REPARTO_HISTORY_DAYS;
+    }
+    return parseRepartoHistoryDays(target.getItem(REPARTO_HISTORY_STORAGE_KEY));
+  } catch {
+    return DEFAULT_REPARTO_HISTORY_DAYS;
+  }
+}
+
+export function saveRepartoHistoryDays(days: RepartoHistoryDays, storage?: Pick<Storage, 'setItem'> | null): void {
+  try {
+    const target = storage === undefined ? (typeof window !== 'undefined' ? window.localStorage : null) : storage;
+    if (!target) {
+      return;
+    }
+    target.setItem(REPARTO_HISTORY_STORAGE_KEY, String(parseRepartoHistoryDays(days)));
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado / cuota excedida).
+  }
+}
+
+export function formatRepartoHistoryLabel(days: RepartoHistoryDays): string {
+  const normalized = parseRepartoHistoryDays(days);
+  const match = REPARTO_HISTORY_OPTIONS.find((option) => option.value === normalized);
+  if (match) {
+    return match.label;
+  }
+  return `Últimos ${normalized} días`;
+}
 
 export function normalizeDeliveryText(value?: string | null): string {
   return String(value ?? '')

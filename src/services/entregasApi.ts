@@ -12,6 +12,8 @@ export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promis
 
 export type EntregasRoute = 'vista-entregas' | 'reparto';
 
+export type RepartoHistoryDays = number | 'todos';
+
 export interface EntregasSessionUser {
   usuario: string;
   rol: UserRole;
@@ -158,8 +160,10 @@ export async function fetchVentasPorCliente(cliente: string, fetchImpl?: FetchLi
   return requestJson<Sale[]>(`/api/ventas?cliente=${encodeURIComponent(cliente.trim())}`, { method: 'GET' }, fetchImpl);
 }
 
-export async function fetchRepartoVentas(fetchImpl?: FetchLike): Promise<RepartoSale[]> {
-  return requestJson<RepartoSale[]>('/api/reparto/ventas', { method: 'GET' }, fetchImpl);
+export async function fetchRepartoVentas(fetchImpl?: FetchLike, dias?: RepartoHistoryDays): Promise<RepartoSale[]> {
+  const url =
+    dias === undefined ? '/api/reparto/ventas' : `/api/reparto/ventas?dias=${encodeURIComponent(String(dias))}`;
+  return requestJson<RepartoSale[]>(url, { method: 'GET' }, fetchImpl);
 }
 
 export async function patchRepartoVenta(

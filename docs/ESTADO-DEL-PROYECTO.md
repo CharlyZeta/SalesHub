@@ -5,8 +5,8 @@ Pensado para retomar el trabajo en cualquier momento (o para que otra persona en
 el punto exacto en el que está el desarrollo).
 
 **Última actualización:** 2026-12-21
-**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`006` en `RESOLVED`, 469 tests en verde): incluye orden y diseño colapsable por estado en `/reparto`, sincronización bidireccional de entregas hacia la planilla principal (`GET /api/ventas/entregas`) y refresco rápido/automático en `/vista-entregas`. Siguen pendientes de tooling local (`graphify`, `check-sdd-version.mjs`) y deuda técnica priorizada en `docs/FIXES.md`.
-**Versión del proyecto:** 0.0.39
+**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`007` en `RESOLVED`, 486 tests en verde): incluye ventana configurable de historial de cerradas en `/reparto` (7 días por defecto, ordenadas de más reciente a más antigua) y soporte `"Pendiente de ingreso"` para `"Transporte propio a planta Andreani"`, manteniendo excluido `"Andreani"` estándar. Siguen pendientes de tooling local (`graphify`, `check-sdd-version.mjs`) y deuda técnica priorizada en `docs/FIXES.md`.
+**Versión del proyecto:** 0.0.40
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
 
@@ -22,14 +22,14 @@ documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 | Área                       | Estado                                                                         |
 | :------------------------- | :----------------------------------------------------------------------------- |
 | Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
-| Tests                      | **37 archivos / 469 tests** (Vitest)                                           |
+| Tests                      | **38 archivos / 486 tests** (Vitest)                                           |
 | Rendimiento                | Chunk principal: **304 kB** (-74% respecto al monolito original)               |
-| Dependencias               | **0 ciclos circulares** (Madge, 140 archivos analizados)                       |
+| Dependencias               | **0 ciclos circulares** (Madge, 141 archivos analizados)                       |
 | Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
 | CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
 | Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)                  |
 | Encargos y Demanda         | **Módulo entregado (`FEAT-ENCARGOS-001`)**: Tablero + Lista de Compras         |
-| Remitos y Entregas         | **Serie completa `FEAT-ENTREGAS-001..006` + `FEAT-REMITOS-001` en `master`**   |
+| Remitos y Entregas         | **Serie completa `FEAT-ENTREGAS-001..007` + `FEAT-REMITOS-001` en `master`**   |
 | Repositorio                | Rama `master` al día (`feat/entregas-servidor` eliminada en local y remoto)    |
 
 ---

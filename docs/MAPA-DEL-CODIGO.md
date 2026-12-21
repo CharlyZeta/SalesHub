@@ -4,7 +4,7 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 103 archivos · 30.663 líneas.
+**Resumen:** 103 archivos · 30.810 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
@@ -15,14 +15,14 @@
 | `src/components/common/` | 2 | 140 |
 | `src/components/config/` | 3 | 984 |
 | `src/components/encargos/` | 2 | 1.222 |
-| `src/components/entregas/` | 4 | 2.777 |
+| `src/components/entregas/` | 4 | 2.920 |
 | `src/components/grid/` | 3 | 892 |
 | `src/components/payments/` | 5 | 931 |
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
 | `src/hooks/` | 9 | 1.364 |
-| `src/services/` | 8 | 3.017 |
+| `src/services/` | 8 | 3.021 |
 | `src/utils/` | 23 | 3.951 |
 
 ## `scripts/`
@@ -111,8 +111,8 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `EntregasAuthShell.tsx` | 263 | — | EntregasLoginView, EntregasAccessDeniedView, EntregasHeader, EntregasLoginViewProps, EntregasAccessDeniedViewProps, EntregasHeaderProps |
-| `entregasHelpers.ts` | 285 | — | DELIVERY_STATUS_OPTIONS, DELIVERY_FILTER_OPTIONS, MAX_OBSERVACIONES_LENGTH, normalizeDeliveryText, isPlantaAndreaniMethod, isRepartoMethod, getVistaDeliveryBadge, filterVistaEntregasSales, formatDeliveryDateOnly, formatRepartoProductSummary, sortRepartoDisplayItems, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, VistaDeliveryBadge, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute, DeliveryStatusFilter |
-| `RepartoView.tsx` | 1523 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
+| `entregasHelpers.ts` | 356 | — | DELIVERY_STATUS_OPTIONS, DELIVERY_FILTER_OPTIONS, MAX_OBSERVACIONES_LENGTH, DEFAULT_REPARTO_HISTORY_DAYS, REPARTO_HISTORY_STORAGE_KEY, REPARTO_HISTORY_OPTIONS, parseRepartoHistoryDays, loadRepartoHistoryDays, saveRepartoHistoryDays, formatRepartoHistoryLabel, normalizeDeliveryText, isPlantaAndreaniMethod, isRepartoMethod, getVistaDeliveryBadge, filterVistaEntregasSales, formatDeliveryDateOnly, formatRepartoProductSummary, sortRepartoDisplayItems, resolveEntryRoute, shiftMonthISO, calculateMonthlyTotal, formatCustomerFullName, formatDeliveryAddress, validateRepartoUpdate, projectRepartoDisplayItem, VistaDeliveryBadge, DeliveryAddressSource, RepartoDisplayProduct, RepartoDisplayItem, EntryRoute, DeliveryStatusFilter |
+| `RepartoView.tsx` | 1595 | — | RepartoContent, RepartoView, RepartoDraft, RepartoContentProps |
 | `VistaEntregasView.tsx` | 706 | — | VistaEntregasContent, VistaEntregasView, VistaEntregasContentProps |
 
 ## `src/components/grid/`
@@ -172,7 +172,7 @@
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `encargosService.ts` | 335 | — | ENCARGOS_STORAGE_KEY, ENCARGOS_CHANGED_EVENT, notifyEncargosChanged, getEncargos, saveEncargos, generateEncargoId, addEncargo, updateEncargo, deleteEncargo, getEncargosMetrics, agruparParaCompras, generarMensajeWhatsAppProveedor, generarMensajeWhatsAppCliente, generarUrlWhatsApp, crearProductoDeEncargo, ItemCompraConsolidado, EncargosMetrics |
-| `entregasApi.ts` | 180 | — | canAccessRoute, fetchAuthMe, loginServer, logoutServer, fetchVentasPorMes, fetchVentasPorCliente, fetchRepartoVentas, patchRepartoVenta, EntregasSessionUser, RepartoProductItem, RepartoSale, PatchRepartoPayload, FetchLike, EntregasRoute, EntregasApiError |
+| `entregasApi.ts` | 184 | — | canAccessRoute, fetchAuthMe, loginServer, logoutServer, fetchVentasPorMes, fetchVentasPorCliente, fetchRepartoVentas, patchRepartoVenta, EntregasSessionUser, RepartoProductItem, RepartoSale, PatchRepartoPayload, FetchLike, EntregasRoute, RepartoHistoryDays, EntregasApiError |
 | `permissionService.ts` | 109 | — | PERMISSIONS_STORAGE_KEY, getRolePermissions, saveRolePermissions, resolveUserPermission, canViewTool, canModifyTool |
 | `repartoQueue.ts` | 364 | — | REPARTO_QUEUE_STORAGE_KEY, isRetryableQueueError, isRejectedQueueError, isSessionExpiredError, loadRepartoQueue, saveRepartoQueue, enqueueRepartoUpdate, updateRepartoQueueItem, discardRepartoQueueItem, flushRepartoQueue, submitOrEnqueueRepartoUpdate, StorageLike, RepartoQueueItem, EnqueueRepartoInput, FlushRepartoQueueOptions, FlushRepartoQueueResult, SubmitOrEnqueueOptions, SubmitOrEnqueueResult, RepartoQueueSendFn |
 | `serverSessionPause.ts` | 325 | Coordinador de pausa y reanudación de servicios dependientes del servidor | getServerSessionPauseState, isServerServicesPaused, subscribeServerSessionPause, reportServerApiFailure, markPendingAutoBackup, onServerSessionResume, onServerSessionLogin, notifyServerSessionActive, resetServerSessionPauseForTests, verifyServerSession, reenterServerSession, ServerSessionUser, ServerSessionPauseState, ServerSessionResumeInfo, VerifyServerSessionResult, ReenterServerSessionResult, ServerPauseReason, ServerServiceKey |
