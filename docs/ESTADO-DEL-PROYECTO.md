@@ -5,7 +5,7 @@ Pensado para retomar el trabajo en cualquier momento (o para que otra persona en
 el punto exacto en el que está el desarrollo).
 
 **Última actualización:** 2026-12-22
-**En curso:** **`FEAT-AUTH-003` (Login unificado con avatares, PIN en red local y gestión unificada de usuarios)** y serie **`FEAT-ENTREGAS` (`001`..`007`)** cerrados en `RESOLVED` (**39 suites / 506 tests** en verde). Quedan pendientes `scripts/check-sdd-version.mjs` y deuda técnica priorizada en `docs/FIXES.md`.
+**En curso:** **`FEAT-AUTH-003` (Login unificado con avatares, PIN en red local y gestión unificada de usuarios)** y serie **`FEAT-ENTREGAS` (`001`..`007`)** cerrados en `RESOLVED` (**39 suites / 506 tests** en verde), grafo Graphify al día (`3.060` nodos / `6.072` aristas / `153` comunidades; `npm run graph:doctor` OK) y documentación sincronizada. Quedan pendientes `scripts/check-sdd-version.mjs` y deuda técnica priorizada en `docs/FIXES.md`.
 **Versión del proyecto:** 0.0.41
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
@@ -234,7 +234,7 @@ encuentre los tests.
 
 - **Stack:** React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS 4.1 · Recharts · Leaflet ·
   Lucide · Motion. Tooling: Vitest 4.1 · ESLint 10 · Prettier 3.9.
-- **Tamaño:** 103 archivos / ~30.810 líneas organizadas y desacopladas (detalle en `docs/MAPA-DEL-CODIGO.md`).
+- **Tamaño:** 106 archivos / ~32.565 líneas organizadas y desacopladas (detalle en `docs/MAPA-DEL-CODIGO.md`).
 - **Persistencia:** `localStorage` (estado de la app vía `storageRepository`) + IndexedDB y disco (`backups/`), más persistencia en servidor (`data/ventas.json`, `data/usuarios.json`, `data/woo-*.json`) para las vistas de entregas (`/vista-entregas`, `/reparto`), sesiones por cookie (`sh_session`) y sincronización programada de WooCommerce.
 - **Datos demo:** desactivados por defecto (`VITE_SEED_DEMO`); una instalación nueva arranca
   vacía.

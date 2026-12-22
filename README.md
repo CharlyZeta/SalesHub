@@ -218,20 +218,21 @@ El sistema ha sido estructurado siguiendo los principios **SOLID** y una arquite
 - **Vista de Reparto (`/reparto`, roles `REPARTO`/`ADMIN`)**: optimizada para móvil y escritorio, sin exponer precios ni datos comerciales. Incluye `"Transporte propio"` (`Pendiente`) y envío híbrido `"Transporte propio a planta Andreani"` (`Pendiente` y `Pendiente de ingreso`, con badge `"A planta Andreani"`), dejando afuera `"Andreani"` estándar (retiro en local). Ordena por estado (`Pendiente` arriba en naranja, `Entregado` colapsable en verde, `Rechazado/Cancelado` colapsable en rojo al final), muestra por defecto cerradas de los **últimos 7 días** con selector configurable (`Solo hoy`, `7`, `15`, `30`, `60`, `90` días, `Todas`) y mantiene cola offline FIFO por usuario ante cortes de red.
 - **Sesión y seguridad en servidor**: autenticación por cookie `HttpOnly` (`sh_session`), cuentas creadas con `node scripts/crear-usuario.mjs <usuario> <ADMIN|OPERADOR|REPARTO>`, y protección de todas las rutas `/api/*`.
 
-### 13. 🔐 Cuentas de Usuario, RBAC y Permisos (`FEAT-AUTH-002`, `FEAT-RBAC-001`)
+### 13. 🔐 Login Unificado, Avatares, RBAC y Permisos (`FEAT-AUTH-002`, `FEAT-AUTH-003`, `FEAT-RBAC-001`)
 
-- Gestión de cuentas locales con credenciales hasheadas (`SHA-256` + salt), PIN rápido personal, modo híbrido configurable y matriz de permisos granulares por herramienta.
+- **Ingreso Unificado sin alertas diarias (`FEAT-AUTH-003`)**: compuerta de inicio en `/` que valida `GET /api/auth/me` antes de disparar llamadas automáticas al servidor, selector visual de perfiles locales activos (`ADMIN`/`OPERADOR`, nunca `REPARTO`, sin exponer listados públicos en el servidor) con **12 avatares precargados offline** (ícono + color distintivo + iniciales), pestañas **PIN rápido** y **Contraseña** juntas en la misma ventana y visualización del avatar activo en la cabecera.
+- **PIN seguro en red local y gestión unificada**: `POST /api/auth/login` acepta `{ usuario, pin }` (`scrypt` + salt + bloqueo `429`) únicamente desde `localhost`/LAN privada (`403` desde red externa; `REPARTO` bloqueado). Desde **Configuración → Usuarios**, `ADMIN` gestiona avatares y credenciales sincronizando automáticamente con `data/usuarios.json` vía endpoints autenticados (`/api/auth/users`), junto a la matriz de permisos granulares por herramienta (`FEAT-RBAC-001`).
 
 ---
 
 ## 🧪 Pruebas Automatizadas y Cobertura de Código
 
-El proyecto cuenta con una suite de **38 archivos / 486 tests** implementada con **Vitest** y **V8 Coverage Engine**, cubriendo lógica pura (`src/utils`), servicios de sincronización y pagos (`src/services`), servidor HTTP y API (`server-ventas.js`, `api-handlers.js`, `server-woo.js`) y renderizado SSR de vistas clave (`RepartoView`, `VistaEntregasView`, etc.).
+El proyecto cuenta con una suite de **39 archivos / 506 tests** implementada con **Vitest** y **V8 Coverage Engine**, cubriendo lógica pura (`src/utils`), servicios de autenticación unificada, sincronización y pagos (`src/services`), servidor HTTP y API (`server-ventas.js`, `api-handlers.js`, `server-woo.js`) y renderizado SSR de vistas clave (`AuthModal`, `RepartoView`, `VistaEntregasView`, etc.).
 
 ### Ejecución de Pruebas:
 
 ```bash
-# Ejecutar todas las pruebas (38 suites / 486 tests)
+# Ejecutar todas las pruebas (39 suites / 506 tests)
 npm test
 
 # Ejecutar pruebas con reporte de cobertura (Vitest + V8)
@@ -313,14 +314,15 @@ npm run test:coverage
 SalesHub/
 ├── .github/workflows/ci.yml  # Pipeline CI (PR y manual): typecheck + lint, tests, build, mapa y ciclos
 ├── AGENTS.md                 # Protocolo de sesión para agentes (lectura mínima + SDD-GL v0.6.1)
-├── contracts/                # 40 contratos ejecutables bajo protocolo SDD-GL v0.6.1 (Gate/Loop)
+├── contracts/                # 41 contratos ejecutables bajo protocolo SDD-GL v0.6.1 (Gate/Loop)
 │   ├── README.md
+│   ├── FEAT-AUTH-002..003.md     # Cuentas locales, login unificado, avatares y PIN en red local
 │   ├── FEAT-ENTREGAS-001..007.md # Servidor de ventas, vistas /vista-entregas y /reparto, sync bidireccional
 │   ├── FEAT-PAY-001..004.md      # Pagos parciales, cobros pendientes, cuenta corriente y recibos
 │   ├── FEAT-REMITOS-001.md       # Remitos parciales y control de entrega pendiente
-│   └── ...                       # Encargos, Auth/RBAC, Geo, Arch y fixes (ver `npx sdd status`)
+│   └── ...                       # Encargos, RBAC, Geo, Arch y fixes (ver `npx sdd status`)
 ├── src/
-│   ├── __tests__/            # Suite Vitest (38 suites / 486 tests: utils, servicios, API y vistas)
+│   ├── __tests__/            # Suite Vitest (39 suites / 506 tests: utils, servicios, API y vistas)
 │   ├── assets/images/        # Capturas e imágenes promocionales
 │   ├── components/           # Componentes UI modularizados por dominio
 │   │   ├── budget/           # Subcomponentes de presupuestos AFIP
@@ -331,18 +333,18 @@ SalesHub/
 │   │   ├── sales/            # Subcomponentes del formulario de venta
 │   │   └── *.tsx             # Modales, cabecera, KPIs, configuración, encargos y remitos
 │   ├── hooks/                # Custom hooks (ventas, catálogo, sync servidor/WooCommerce, seguridad)
-│   ├── services/             # Capa de servicios (entregasApi, ventasSyncService, repartoQueue, RBAC, storage)
-│   ├── utils/                # Utilidades puras (pagos, remitos, formatters, geo, Andreani, backups, logger)
+│   ├── services/             # Capa de servicios (unifiedAuthService, entregasApi, ventasSyncService, repartoQueue, RBAC)
+│   ├── utils/                # Utilidades puras (userAvatars, pagos, remitos, formatters, geo, Andreani, backups, logger)
 │   ├── App.tsx               # Orquestador principal de estado
 │   ├── main.tsx              # Router de entrada (/, /vista-entregas, /reparto) con React.lazy
 │   └── types.ts              # Contratos e interfaces de TypeScript
 ├── api-handlers.js           # Handlers de API compartidos (dev server + server.js)
-├── server-ventas.js          # Sesiones, roles, persistencia data/ventas.json y API de entregas/reparto
+├── server-ventas.js          # Sesiones, PIN local, CRUD /api/auth/users, data/ventas.json y API de entregas/reparto
 ├── server-woo.js             # Sincronización de WooCommerce del lado del servidor (W2/Fix E)
 ├── server-error-log.js       # Registro seguro de errores no controlados del servidor
 ├── server.js                 # Servidor de producción Node.js (dist/ + APIs /api/*)
 ├── docs/ESTADO-DEL-PROYECTO.md # Estado de la sesión: entregado, pendientes y cómo retomar
-├── docs/MAPA-DEL-CODIGO.md   # Índice autogenerado del código (npm run map, 103 archivos)
+├── docs/MAPA-DEL-CODIGO.md   # Índice autogenerado del código (npm run map, 106 archivos)
 ├── docs/FIXES.md             # Registro de correcciones aplicadas y deuda pendiente
 ├── scripts/                  # Automatización: mapa, diagnóstico, crear-usuario, check SDD y hooks
 └── package.json              # Dependencias y scripts
