@@ -263,7 +263,7 @@ Cubierto por el banner de fallo y el badge de automatización. Pendiente: mostra
 
 ```bash
 npm run lint          # tsc --noEmit + eslint (0 errores / 0 warnings)
-npm test              # 38 archivos / 486 tests
+npm test              # 39 archivos / 506 tests
 npm run test:coverage # reporte de cobertura (utils + API)
 npm run build         # bundle de producción
 ```
@@ -276,11 +276,12 @@ en GitHub, el pipeline **CI/CD Pipeline - SalesHub** corre en Pull Requests y a 
 
 ## 6. Historial del documento
 
-| Fecha      | Cambio                                                                                                                                                                                                                          |
-| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-09-13 | Creación: registro de fixes A1–A5, B3 (parcial), B5, B6 aplicados; B1, B2, B4, B7, B8, B9 documentados como pendientes                                                                                                          |
-| 2026-09-13 | Sección 3 (WooCommerce): análisis de las 6 causas de que la programación no se cumpliera; **W1 (Fix A)** y **W4 (Fix C)** reparados; W2/W3/W5/W6 documentados con plan                                                          |
-| 2026-09-13 | **W1 y W4 validados en uso real**: la sincronización programada se ejecuta según el intervalo configurado. Documentado también en README (sección 7)                                                                            |
-| 2026-12-19 | **FEAT-ENTREGAS-005 (`v0.0.38`)**: filtro por estado en `/vista-entregas`, exclusión de ventas ya entregadas o sin reparto y soporte de `"Transporte propio a planta Andreani"`                                                 |
-| 2026-12-21 | **FEAT-ENTREGAS-006 (`v0.0.39`)**: orden y renglones colapsables por estado en `/reparto`, sincronización de vuelta de entregas a SalesHub (`GET /api/ventas/entregas`) y refresco en `/vista-entregas`                         |
-| 2026-12-21 | **FEAT-ENTREGAS-007 (`v0.0.40`)**: ventana configurable de historial de cerradas en `/reparto` (7 días por defecto, orden más reciente primero) y soporte `"Pendiente de ingreso"` para `"Transporte propio a planta Andreani"` |
+| Fecha      | Cambio                                                                                                                                                                                                                                                  |
+| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-09-13 | Creación: registro de fixes A1–A5, B3 (parcial), B5, B6 aplicados; B1, B2, B4, B7, B8, B9 documentados como pendientes                                                                                                                                  |
+| 2026-09-13 | Sección 3 (WooCommerce): análisis de las 6 causas de que la programación no se cumpliera; **W1 (Fix A)** y **W4 (Fix C)** reparados; W2/W3/W5/W6 documentados con plan                                                                                  |
+| 2026-09-13 | **W1 y W4 validados en uso real**: la sincronización programada se ejecuta según el intervalo configurado. Documentado también en README (sección 7)                                                                                                    |
+| 2026-12-19 | **FEAT-ENTREGAS-005 (`v0.0.38`)**: filtro por estado en `/vista-entregas`, exclusión de ventas ya entregadas o sin reparto y soporte de `"Transporte propio a planta Andreani"`                                                                         |
+| 2026-12-21 | **FEAT-ENTREGAS-006 (`v0.0.39`)**: orden y renglones colapsables por estado en `/reparto`, sincronización de vuelta de entregas a SalesHub (`GET /api/ventas/entregas`) y refresco en `/vista-entregas`                                                 |
+| 2026-12-21 | **FEAT-ENTREGAS-007 (`v0.0.40`)**: ventana configurable de historial de cerradas en `/reparto` (7 días por defecto, orden más reciente primero) y soporte `"Pendiente de ingreso"` para `"Transporte propio a planta Andreani"`                         |
+| 2026-12-22 | **FEAT-AUTH-003 (`v0.0.41`)**: login unificado local/servidor sin alertas diarias al abrir `/`, selector visual de 12 avatares precargados, PIN seguro en red local (`scrypt` + `403` externo + `429`) y gestión unificada `ADMIN` en `/api/auth/users` |

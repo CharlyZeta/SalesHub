@@ -4,16 +4,16 @@
 > Es el índice que conviene leer **antes** de abrir archivos: una fila por módulo
 > con su responsabilidad y sus exports principales.
 
-**Resumen:** 103 archivos · 30.810 líneas.
+**Resumen:** 106 archivos · 32.565 líneas.
 
 | Directorio | Archivos | Líneas |
 |:--|--:|--:|
 | `scripts/` | 7 | 763 |
-| `src/` | 3 | 1.530 |
-| `src/components/` | 26 | 10.901 |
+| `src/` | 3 | 1.628 |
+| `src/components/` | 27 | 11.369 |
 | `src/components/budget/` | 3 | 976 |
 | `src/components/common/` | 2 | 140 |
-| `src/components/config/` | 3 | 984 |
+| `src/components/config/` | 3 | 1.142 |
 | `src/components/encargos/` | 2 | 1.222 |
 | `src/components/entregas/` | 4 | 2.920 |
 | `src/components/grid/` | 3 | 892 |
@@ -21,9 +21,9 @@
 | `src/components/sales/` | 3 | 706 |
 | `src/config/` | 1 | 145 |
 | `src/data/` | 1 | 364 |
-| `src/hooks/` | 9 | 1.364 |
-| `src/services/` | 8 | 3.021 |
-| `src/utils/` | 23 | 3.951 |
+| `src/hooks/` | 9 | 1.385 |
+| `src/services/` | 9 | 3.823 |
+| `src/utils/` | 24 | 4.159 |
 
 ## `scripts/`
 
@@ -41,16 +41,16 @@
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
-| `App.tsx` | 1105 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
+| `App.tsx` | 1202 | Orquestador principal: estado global, persistencia, efectos de sync y montaje de modales | (default) |
 | `main.tsx` | 56 | Punto de entrada de React (render del árbol en #root) | — |
-| `types.ts` | 369 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, SaleRemito, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
+| `types.ts` | 370 | Modelo de dominio tipado (Sale, Budget, Customer, CatalogProduct, AppConfig, seguridad) | SaleProductItem, SalePayment, SaleRemito, Sale, Customer, CatalogProduct, WooCommerceConfig, ColumnMapping, DateFilterRange, BudgetItem, Budget, AppUser, RolePermissions, SecurityPolicyConfig, SecurityConfig, BackupConfig, CompanyConfig, GoogleMapsUsage, AppConfig, EncargoItem, SaleChannel, PaymentMethod, ShippingMethod, ShippingStatus, InvoiceType, PaymentStatus, DeliveryStatus, UserRole, AuthMode, PermissionLevel, ToolResourceId, ResourcePermissionMap, EncargoTipo, EncargoEstado |
 
 ## `src/components/`
 
 | Archivo | Líneas | Responsabilidad | Exports |
 |:--|--:|:--|:--|
 | `AnalyticsModal.tsx` | 319 | Panel de analítica con gráficos Recharts (tendencia y distribución por canal) | AnalyticsModal |
-| `AuthModal.tsx` | 367 | Auth Gate: PIN, selección de rol (RBAC) y bloqueo progresivo por intentos | AuthModal |
+| `AuthModal.tsx` | 710 | Auth Gate: PIN, selección de rol (RBAC) y bloqueo progresivo por intentos | AuthModal, AuthModalProps |
 | `BudgetModal.tsx` | 709 | Presupuestos AFIP: ítems, IVA/percepciones, PDF y conversión a venta | BudgetModal |
 | `CobrosPendientesModal.tsx` | 239 | — | CobrosPendientesModal, CobrosPendientesModalProps |
 | `ConfigBackupsTab.tsx` | 242 | Pestaña Copias de seguridad: backup automático, copia manual y restauración | ConfigBackupsTab, ConfigBackupsTabProps |
@@ -61,7 +61,7 @@
 | `CustomerDirectoryModal.tsx` | 507 | Directorio de clientes: búsqueda, historial de compras y alta de clientes | CustomerDirectoryModal |
 | `EntregasPendientesModal.tsx` | 222 | — | EntregasPendientesModal, EntregasPendientesModalProps |
 | `ExportModal.tsx` | 125 | Exportador de ventas a CSV por rango y canal | ExportModal |
-| `Header.tsx` | 330 | Barra superior: marca, KPIs rápidos, accesos a modales, tema y bloqueo de sesión | Header |
+| `Header.tsx` | 349 | Barra superior: marca, KPIs rápidos, accesos a modales, tema y bloqueo de sesión | Header |
 | `ImportModal.tsx` | 583 | Importador CSV / pegado desde Google Sheets con mapeo de columnas | ImportModal |
 | `KpiSummary.tsx` | 327 | Banner de KPIs mensuales, filtro por mes/canal y configuración de tarjetas visibles | KpiSummary |
 | `ProductSearchPicker.tsx` | 238 | Buscador autocompletable de productos del catálogo | ProductSearchPicker, ProductSearchPickerProps |
@@ -73,6 +73,7 @@
 | `ServerSessionBanner.tsx` | 232 | — | ServerSessionBanner |
 | `SpreadsheetGrid.tsx` | 596 | Planilla interactiva de ventas: edición inline, filtros, paginación y tracking Andreani | SpreadsheetGrid |
 | `SystemLogsModal.tsx` | 425 | Consola de auditoría: filtros por nivel/categoría/fecha y exportación | SystemLogsModal |
+| `UserAvatar.tsx` | 106 | — | UserAvatar, UserAvatarProps, UserAvatarSize |
 | `VentasSyncIndicator.tsx` | 407 | — | VentasSyncBadge, VentasSyncIndicator, VentasSyncBadgeProps, VentasSyncIndicatorProps |
 | `WooCommerceModal.tsx` | 910 | Sincronización WooCommerce: credenciales, catálogo, clientes y programación | WooCommerceModal |
 
@@ -97,7 +98,7 @@
 |:--|--:|:--|:--|
 | `ConfigPermissionsTab.tsx` | 259 | — | ConfigPermissionsTab |
 | `ConfigServidorTab.tsx` | 302 | — | ConfigServidorTab, ConfigServidorTabProps |
-| `ConfigUsersTab.tsx` | 423 | — | ConfigUsersTab, ConfigUsersTabProps |
+| `ConfigUsersTab.tsx` | 581 | — | ConfigUsersTab, ConfigUsersTabProps |
 
 ## `src/components/encargos/`
 
@@ -164,8 +165,8 @@
 | `useSalesState.ts` | 287 | — | useSalesState, UseSalesStateProps, UseSalesStateReturn |
 | `useSecurityRole.ts` | 118 | — | useSecurityRole, UseSecurityRoleReturn |
 | `useServerSession.ts` | 38 | — | useServerSession, UseServerSessionReturn |
-| `useVentasSync.ts` | 346 | — | useVentasSync, UseVentasSyncProps, UseVentasSyncReturn |
-| `useWooCommerceSync.ts` | 369 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
+| `useVentasSync.ts` | 357 | — | useVentasSync, UseVentasSyncProps, UseVentasSyncReturn |
+| `useWooCommerceSync.ts` | 379 | — | useWooCommerceSync, UseWooCommerceSyncProps, UseWooCommerceSyncReturn |
 
 ## `src/services/`
 
@@ -177,7 +178,8 @@
 | `repartoQueue.ts` | 364 | — | REPARTO_QUEUE_STORAGE_KEY, isRetryableQueueError, isRejectedQueueError, isSessionExpiredError, loadRepartoQueue, saveRepartoQueue, enqueueRepartoUpdate, updateRepartoQueueItem, discardRepartoQueueItem, flushRepartoQueue, submitOrEnqueueRepartoUpdate, StorageLike, RepartoQueueItem, EnqueueRepartoInput, FlushRepartoQueueOptions, FlushRepartoQueueResult, SubmitOrEnqueueOptions, SubmitOrEnqueueResult, RepartoQueueSendFn |
 | `serverSessionPause.ts` | 325 | Coordinador de pausa y reanudación de servicios dependientes del servidor | getServerSessionPauseState, isServerServicesPaused, subscribeServerSessionPause, reportServerApiFailure, markPendingAutoBackup, onServerSessionResume, onServerSessionLogin, notifyServerSessionActive, resetServerSessionPauseForTests, verifyServerSession, reenterServerSession, ServerSessionUser, ServerSessionPauseState, ServerSessionResumeInfo, VerifyServerSessionResult, ReenterServerSessionResult, ServerPauseReason, ServerServiceKey |
 | `storageRepository.ts` | 158 | — | defaultStorageRepository, IStorageRepository, LocalStorageRepository |
-| `userService.ts` | 382 | — | USERS_STORAGE_KEY, USERS_STORAGE_KEY_CORRUPT, ACTIVE_USER_SESSION_KEY, ACTIVE_USER_SESSION_KEY_LEGACY, DEFAULT_ADMIN_CREDENTIALS, getUsers, hasCorruptedUsers, saveUsers, generateUserId, getActiveSessionUser, setActiveSessionUser, ensureDefaultAdminExists, createUser, updateUser, deleteUser, authenticateWithPassword, authenticateWithPin, CreateUserData, UpdateUserData |
+| `unifiedAuthService.ts` | 770 | Alias compatibles con las firmas mencionadas en Technical Decisions del contrato. | LAST_SELECTED_USER_KEY, loginWithServerPassword, loginWithServerPin, getLastSelectedUsername, setLastSelectedUsername, resolveStartupGateDecision, checkServerAuthMe, loginServerWithPassword, loginServerWithPin, unifiedAuthenticate, listServerUsers, syncServerUserUpsert, syncServerUserDelete, ServerAuthUser, AllowedServerAuthUser, StartupGateInput, StartupGateDecision, ServerLoginSuccess, ServerLoginFailure, UnifiedAuthenticateParams, UnifiedAuthenticateResult, ServerUserSummary, ServerUserUpsertPayload, ServerAuthRole, AllowedMainAppRole, ServerAuthMeResult, ServerLoginFailureReason, ServerLoginResult, UnifiedAuthMode, UnifiedAuthFailureReason, ListServerUsersResult, SyncServerUserUpsertResult, SyncServerUserDeleteResult |
+| `userService.ts` | 414 | — | USERS_STORAGE_KEY, USERS_STORAGE_KEY_CORRUPT, ACTIVE_USER_SESSION_KEY, ACTIVE_USER_SESSION_KEY_LEGACY, DEFAULT_ADMIN_CREDENTIALS, getUsers, hasCorruptedUsers, saveUsers, generateUserId, getActiveSessionUser, setActiveSessionUser, ensureDefaultAdminExists, createUser, updateUser, deleteUser, authenticateWithPassword, authenticateWithPin, authenticateUserWithPin, CreateUserData, UpdateUserData |
 | `ventasSyncService.ts` | 1164 | Servicio de sincronización de ventas de la app principal con el servidor | VENTAS_SYNC_STORAGE_KEY, VENTAS_SYNC_BATCH_SIZE, loadVentasSyncState, saveVentasSyncState, resetVentasSyncStateForTests, deriveVentasSyncStatus, generateSaleUid, ensureSalesHaveUids, prepareRestoredSalesWithUids, describeServerRestoreNotice, recordSaleDeletion, markPendingRestore, markPendingSync, buildSyncBatches, mapDeliveryStatusToShippingStatus, applyServerDeliveryUpdates, connectVentasServer, disconnectVentasServer, reenterVentasServer, syncVentasWithServer, fetchServerDeliveryUpdates, StorageLike, VentasSyncPersistedState, VentasSyncTombstone, PrepareRestoredSalesResult, VentasSyncNetworkOptions, ConnectVentasResult, DisconnectVentasResult, SyncVentasOptions, SyncVentasResult, ServerDeliveryUpdate, FetchServerDeliveryUpdatesResult, VentasSyncStatus, VentasSyncServerRole, VentasSyncSalePayload, VentasSyncBatchItem |
 
 ## `src/utils/`
@@ -205,6 +207,7 @@
 | `salePayments.ts` | 113 | — | ESTADO_PAGO_LABEL, round2, esVentaHistorica, getPagos, getTotalCobrado, getSaldo, getEstadoPago, validarPago, generatePaymentId, crearPago, agregarPago, quitarPago, PaymentValidationResult, NuevoPagoInput |
 | `security.ts` | 107 | Hash de PIN (SHA-256), verificación retrocompatible y escalada de bloqueo | PIN_SALT, PASSWORD_SALT, isHashedPin, authLockWaitMs, hashPin, verifyPin, hashPassword, verifyPassword |
 | `securityAccess.ts` | 50 | — | canManageSecurity, canOpenConfig, hayAdminConCredencialesSeguras, AdminCredencialInput |
+| `userAvatars.ts` | 208 | — | USER_AVATAR_PRESETS, getUserInitials, getDefaultAvatarIdForUser, getUserAvatarPresetById, resolveUserAvatar, suggestUnusedAvatarId, UserAvatarPreset, UserAvatarIconName |
 | `wooCommerceApi.ts` | 554 | Cliente REST de WooCommerce: productos y clientes paginados | buildWooApiUrl, transformWooProduct, transformWooCustomer, fetchWithCorsProxy, fetchWooCommerceProducts, fetchWooCommerceCustomers, WooProductDTO, WooCustomerDTO |
 | `wooScheduleDisplay.ts` | 23 | — | hasActiveWooScheduler, formatWooScheduleTime |
 

@@ -55,7 +55,7 @@ const ModalFallback: React.FC = () => (
   </div>
 );
 
-import { Sale, Customer, AppConfig, Budget, SaleRemito } from './types';
+import { Sale, Customer, AppConfig, Budget, SaleRemito, AppUser, UserRole } from './types';
 import {
   INITIAL_CONFIG,
   INITIAL_BUDGETS,
@@ -67,7 +67,13 @@ import { addSystemLog } from './utils/logger';
 import { BackupItem, listAllBackups, restoreBackup, runBackup, checkAndTriggerAutoBackup } from './utils/backupService';
 import { backupRestoreWarning, persistRestoredBackup } from './utils/backupState';
 import type { RestorableAppState } from './utils/backupState';
-import { isServerServicesPaused, markPendingAutoBackup, onServerSessionResume } from './services/serverSessionPause';
+import {
+  isServerServicesPaused,
+  markPendingAutoBackup,
+  notifyServerSessionActive,
+  onServerSessionResume,
+} from './services/serverSessionPause';
+import { checkServerAuthMe, resolveStartupGateDecision } from './services/unifiedAuthService';
 import { ENCARGOS_CHANGED_EVENT, getEncargosMetrics, notifyEncargosChanged } from './services/encargosService';
 import { useCatalogState } from './hooks/useCatalogState';
 import { useSecurityRole } from './hooks/useSecurityRole';
@@ -79,7 +85,12 @@ import { getVentasPendientes } from './utils/cobrosPendientes';
 import { usePermissions } from './hooks/usePermissions';
 import { getActiveSessionUser } from './services/userService';
 import { canOpenConfig } from './utils/securityAccess';
-import { describeServerRestoreNotice, prepareRestoredSalesWithUids } from './services/ventasSyncService';
+import {
+  describeServerRestoreNotice,
+  loadVentasSyncState,
+  prepareRestoredSalesWithUids,
+  saveVentasSyncState,
+} from './services/ventasSyncService';
 import {
   anularRemito,
   emitirRemito,
@@ -151,7 +162,18 @@ export default function App() {
 
   // Domain Hooks
   const { catalog, setCatalog, handleAddCatalogProduct } = useCatalogState();
-  const { currentRole, isAuthLocked, handleUnlockRole, handleLockApp } = useSecurityRole(config.seguridad);
+  const { currentRole, currentUser, isAuthLocked, handleUnlockRole, handleUnlockSession, handleLockApp } =
+    useSecurityRole(config.seguridad);
+
+  // Compuerta de inicio unificada (FEAT-AUTH-003 BR-004 / AC-001):
+  // difiere llamadas automáticas al servidor hasta verificar /api/auth/me o completar el ingreso.
+  const [startupAuthState, setStartupAuthState] = useState<'checking' | 'gate' | 'ready'>('checking');
+  const [startupServerStatus, setStartupServerStatus] = useState<
+    'checking' | 'authenticated' | 'unauthenticated' | 'offline'
+  >('checking');
+  const [startupServerAuthRequired, setStartupServerAuthRequired] = useState(false);
+  const startupReady = startupAuthState === 'ready';
+
   const {
     wooConfig,
     setWooConfig,
@@ -164,12 +186,75 @@ export default function App() {
     handleSyncCatalog,
     handleSyncCustomers,
     localMergePayload,
-  } = useWooCommerceSync({
-    catalog,
-    setCatalog,
-    customers,
-    setCustomers,
-  });
+  } = useWooCommerceSync(
+    {
+      catalog,
+      setCatalog,
+      customers,
+      setCustomers,
+    },
+    startupReady
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const resolveStartup = async () => {
+      const meResult = await checkServerAuthMe();
+      if (cancelled) return;
+
+      const syncPersisted = loadVentasSyncState();
+      const needsServerSession = Boolean(
+        syncPersisted.connected || syncPersisted.hasEverConnected || wooConfig.conectado || config.backup?.autoBackup
+      );
+      const decision = resolveStartupGateDecision({
+        meResult,
+        isLocalLocked: isAuthLocked,
+        needsServerSession,
+      });
+
+      setStartupServerStatus(decision.serverStatus);
+      setStartupServerAuthRequired(decision.serverAuthRequired);
+
+      if (meResult.status === 'authenticated' && (meResult.user.rol === 'ADMIN' || meResult.user.rol === 'OPERADOR')) {
+        notifyServerSessionActive(meResult.user);
+        if (syncPersisted.connected) {
+          saveVentasSyncState({
+            ...syncPersisted,
+            sessionRequired: false,
+            serverUser: meResult.user.usuario,
+            serverRol: meResult.user.rol,
+            lastError: null,
+          });
+        }
+      }
+
+      setStartupAuthState(decision.openGate ? 'gate' : 'ready');
+    };
+
+    void resolveStartup();
+    return () => {
+      cancelled = true;
+    };
+    // Ejecutar una sola vez al montar la app para resolver la compuerta de inicio (BR-004).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleUnifiedUnlockRole = (role: UserRole) => {
+    handleUnlockRole(role);
+    setStartupServerAuthRequired(false);
+    setStartupAuthState('ready');
+  };
+
+  const handleUnifiedUnlockSession = (user: AppUser) => {
+    handleUnlockSession(user);
+    setStartupServerAuthRequired(false);
+    setStartupAuthState('ready');
+  };
+
+  const handleContinueLocalOnly = () => {
+    setStartupServerAuthRequired(false);
+    setStartupAuthState('ready');
+  };
 
   // Backup & Recovery States
   const [operationsCount, setOperationsCount] = useState(0);
@@ -240,6 +325,7 @@ export default function App() {
     sales,
     setSales,
     onSyncError: (error) => setSyncErrorNotice(error),
+    startupReady,
   });
   useEffect(() => {
     ventasSyncActionsRef.current = {
@@ -374,8 +460,11 @@ export default function App() {
     });
   }, []);
 
-  // Verificación de backups al inicio
+  // Verificación de backups al inicio (espera compuerta de inicio FEAT-AUTH-003 BR-004)
+  const hasRunStartupBackupRef = useRef(false);
   useEffect(() => {
+    if (!startupReady || hasRunStartupBackupRef.current) return;
+    hasRunStartupBackupRef.current = true;
     const initBackupChecks = async () => {
       const salesInLocalStorage = localStorage.getItem('app_sales_v1');
       if (!salesInLocalStorage || JSON.parse(salesInLocalStorage).length === 0) {
@@ -436,7 +525,7 @@ export default function App() {
     };
 
     initBackupChecks();
-  }, []);
+  }, [startupReady]);
 
   const handleEmitirRemito = (sale: Sale, items: { productoId: string; cantidad: number }[], nota: string) => {
     if (!puedeEscribirVentas) return 'No tenés permiso para emitir remitos.';
@@ -656,6 +745,8 @@ export default function App() {
         onOpenLogs={() => setIsLogsOpen(true)}
         onLockApp={handleLockApp}
         currentRole={currentRole}
+        currentUsername={currentUser?.username}
+        currentUser={currentUser}
         wooConnected={wooConfig.conectado}
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -1086,11 +1177,17 @@ export default function App() {
       )}
 
       <AuthModal
-        isOpen={isAuthLocked}
-        onUnlock={handleUnlockRole}
+        isOpen={isAuthLocked || startupAuthState === 'gate'}
+        isInitialLock={startupAuthState === 'gate'}
+        serverAuthRequired={startupServerAuthRequired}
+        serverStatus={startupServerStatus}
+        onUnlock={handleUnifiedUnlockRole}
+        onUnlockSession={handleUnifiedUnlockSession}
+        onContinueLocalOnly={!config.seguridad?.seguridadHabilitada ? handleContinueLocalOnly : undefined}
         securityConfig={
           config.seguridad || {
             seguridadHabilitada: true,
+            modoAutenticacion: 'hibrido_pin_o_password',
             pinAcceso: '1234',
             tiempoInactividadMinutos: 15,
             modoProduccionVPS: true,

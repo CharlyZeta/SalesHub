@@ -19,8 +19,9 @@ import {
   Truck,
 } from 'lucide-react';
 import { getMonthYearLabel } from '../utils/formatters';
-import { UserRole } from '../types';
+import { AppUser, UserRole } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
+import { UserAvatar } from './UserAvatar';
 
 interface HeaderProps {
   currentMonthIso: string;
@@ -50,6 +51,7 @@ interface HeaderProps {
   onLockApp?: () => void;
   currentRole?: UserRole;
   currentUsername?: string;
+  currentUser?: AppUser | null;
   wooConnected: boolean;
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
@@ -76,12 +78,15 @@ export const Header: React.FC<HeaderProps> = ({
   onLockApp,
   currentRole = 'OPERADOR' as UserRole,
   currentUsername,
+  currentUser,
   wooConnected,
   theme = 'light',
   onToggleTheme,
 }) => {
   const { canAccess, canWrite } = usePermissions(currentRole);
   const showConfigButton = canOpenConfigProp ?? canAccess('configuracion');
+  const effectiveUsername = currentUser?.username || currentUsername;
+  const activeUserDisplayName = currentUser?.nombre || (effectiveUsername ? `@${effectiveUsername}` : currentRole);
   return (
     <header className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors duration-200">
       <div className="max-w-[1920px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -256,28 +261,42 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Security & Lock Button */}
-          {onLockApp && (
+          {/* Security & Lock Button / Active User Avatar */}
+          {onLockApp ? (
             <button
               id="btn-bloquear-sesion"
               onClick={onLockApp}
-              className={`border font-medium text-xs md:text-sm px-2.5 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`border font-medium text-xs md:text-sm px-2 py-1 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer ${
                 currentRole === 'ADMIN'
                   ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-900 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/80'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
-              title={`Usuario: ${currentUsername ? `@${currentUsername} (${currentRole})` : currentRole}. Clic para bloquear puesto`}
+              title={`Usuario: ${activeUserDisplayName}${effectiveUsername ? ` (@${effectiveUsername})` : ''} (${currentRole}). Clic para bloquear puesto`}
             >
-              {currentRole === 'ADMIN' ? (
+              {currentUser ? (
+                <UserAvatar user={currentUser} size="xs" />
+              ) : currentRole === 'ADMIN' ? (
                 <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               ) : (
                 <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               )}
-              <span className="hidden sm:inline font-bold text-[11px]">
-                {currentUsername ? `@${currentUsername}` : currentRole}
+              <span className="hidden sm:inline font-bold text-[11px] max-w-[130px] truncate">
+                {activeUserDisplayName}
               </span>
               <Lock className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
             </button>
+          ) : (
+            currentUser && (
+              <div
+                className="border font-medium text-xs px-2 py-1 rounded-md flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                title={`Usuario activo: ${currentUser.nombre} (@${currentUser.username})`}
+              >
+                <UserAvatar user={currentUser} size="xs" />
+                <span className="hidden sm:inline font-bold text-[11px] max-w-[130px] truncate">
+                  {currentUser.nombre}
+                </span>
+              </div>
+            )
           )}
 
           {/* Export */}

@@ -4,9 +4,9 @@ Documento de **handoff**: qué se hizo, cómo quedó el repositorio y qué sigue
 Pensado para retomar el trabajo en cualquier momento (o para que otra persona entienda
 el punto exacto en el que está el desarrollo).
 
-**Última actualización:** 2026-12-21
-**En curso:** Serie **`FEAT-ENTREGAS` completa** (`001`..`007` en `RESOLVED`, 486 tests en verde), grafo Graphify reconstruido al día (`2.916` nodos / `5.692` aristas / `135` comunidades; `npm run graph:doctor` OK) y documentación sincronizada (`README.md`, `AGENTS.md`, `contracts/README.md`, `docs/`). Quedan pendientes `scripts/check-sdd-version.mjs` y deuda técnica priorizada en `docs/FIXES.md`.
-**Versión del proyecto:** 0.0.40
+**Última actualización:** 2026-12-22
+**En curso:** **`FEAT-AUTH-003` (Login unificado con avatares, PIN en red local y gestión unificada de usuarios)** y serie **`FEAT-ENTREGAS` (`001`..`007`)** cerrados en `RESOLVED` (**39 suites / 506 tests** en verde). Quedan pendientes `scripts/check-sdd-version.mjs` y deuda técnica priorizada en `docs/FIXES.md`.
+**Versión del proyecto:** 0.0.41
 **Commit de cierre:** el último de `master` (`git log -1 --oneline`)
 **Repositorio:** https://github.com/CharlyZeta/SalesHub (rama `master`)
 
@@ -22,9 +22,9 @@ documentado, con lint/CI reales y con arquitectura modularizada y optimizada**.
 | Área                       | Estado                                                                         |
 | :------------------------- | :----------------------------------------------------------------------------- |
 | Calidad                    | `npm run lint` (tsc + ESLint): **0 errores / 0 warnings** · Prettier OK        |
-| Tests                      | **38 archivos / 486 tests** (Vitest)                                           |
-| Rendimiento                | Chunk principal: **~223 kB** + App **~206 kB** (-74% vs. monolito original)    |
-| Dependencias               | **0 ciclos circulares** (Madge, 141 archivos analizados)                       |
+| Tests                      | **39 archivos / 506 tests** (Vitest)                                           |
+| Rendimiento                | Chunk principal: **~223 kB** + App **~231 kB** (-72% vs. monolito original)    |
+| Dependencias               | **0 ciclos circulares** (Madge, 145 archivos analizados)                       |
 | Build                      | Producción OK (Code-Splitting y Rollup `manualChunks`)                         |
 | CI / Hooks                 | GitHub Actions manual/PR + hook local `pre-push` (lint, formato, mapa y tests) |
 | Sincronización WooCommerce | **Funcionando según la configuración** (validado en uso real)                  |
@@ -221,6 +221,13 @@ encuentre los tests.
 - **UI y envío híbrido:** selector accesible en la cabecera de `/reparto` con **`Últimos 7 días`** por defecto (`1`, `7`, `15`, `30`, `60`, `90`, `Todas`), persistido en `localStorage` (`sh_reparto_history_days_v1`). `"Transporte propio a planta Andreani"` ingresa a `/reparto` tanto en `"Pendiente"` como en **`"Pendiente de ingreso"`**; `"Andreani"` estándar (retiro en local) sigue excluido.
 - **Tests:** 17 pruebas nuevas en `src/__tests__/featEntregas007.test.tsx` (total: 38 suites / 486 tests; `sdd review` 100% 11/11 BR/AC).
 
+### 2.20 Login unificado local/servidor con avatares y PIN en red local (`FEAT-AUTH-003`, 2026-12-22)
+
+- **FEAT-AUTH-003 (`RESOLVED`, 23/23):** compuerta de inicio en `App.tsx` (`resolveStartupGateDecision`) que consulta `GET /api/auth/me` antes de disparar WooCommerce, sync de ventas y backups de inicio, eliminando el banner diario de sesión vencida al ingresar.
+- **UI moderna y avatares (`AuthModal.tsx`, `UserAvatar.tsx`, `userAvatars.ts`, `Header.tsx`):** selector visual de perfiles locales activos (`ADMIN`/`OPERADOR`, nunca `REPARTO`, sin exponer listado público en servidor) con 12 avatares precargados offline, banner persistente del perfil seleccionado (`authenticateUserWithPin` acotado al perfil), pestañas `PIN rápido` / `Contraseña` en la misma ventana, respaldo offline en modo local y avatar + nombre del usuario activo en el encabezado.
+- **PIN seguro en red local y gestión unificada (`server-ventas.js`, `ConfigUsersTab.tsx`, `unifiedAuthService.ts`):** `POST /api/auth/login` soporta `{ usuario, pin }` (scrypt + salt + `timingSafeEqual` + `429`) solo desde localhost/LAN privada (`403` si externo; `REPARTO` bloqueado). Endpoints `ADMIN`-only (`/api/auth/users` `GET`/`PUT`/`DELETE`, escritura atómica `0o600`, protección último `ADMIN` y usuario propio) sincronizados automáticamente desde Configuración → Usuarios junto al selector de avatares.
+- **Tests:** 20 pruebas nuevas en `src/__tests__/featAuth003.test.tsx` (total: 39 suites / 506 tests; `sdd review` 100% 14/14 BR/AC).
+
 ---
 
 ## 3. Estado técnico actual
@@ -269,7 +276,7 @@ npm run dev:stable    # desarrollo sin HMR ni watcher (menos recargas)
 npm run stable        # build + servidor de producción (cero recargas automáticas)
 npm start             # servir el build ya compilado
 npm run lint          # tsc --noEmit + ESLint
-npm test              # 38 suites / 486 tests
+npm test              # 39 suites / 506 tests
 npm run test:coverage # cobertura (utils + capa de API)
 npm run build         # bundle de producción
 ```

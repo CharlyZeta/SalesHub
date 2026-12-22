@@ -68,11 +68,17 @@ class ErrorHttp extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// Contraseñas
+// Contraseñas, PIN y red local
 // ---------------------------------------------------------------------------
+
+const REGEX_PIN = /^\d{4,6}$/;
 
 export function crearCredencial(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
+}
+
+export function crearCredencialPin(pin, pinSalt = crypto.randomBytes(16).toString('hex')) {
+  return { pinSalt, pinHash: crypto.scryptSync(pin, pinSalt, 64).toString('hex') };
 }
 
 function credencialValida(password, usuario) {
@@ -81,6 +87,88 @@ function credencialValida(password, usuario) {
   const esperado = Buffer.from(typeof usuario?.hash === 'string' ? usuario.hash : '', 'hex');
   const obtenido = Buffer.from(hash, 'hex');
   return esperado.length === obtenido.length && crypto.timingSafeEqual(esperado, obtenido);
+}
+
+function pinValido(pin, usuario) {
+  const tienePin =
+    typeof usuario?.pinSalt === 'string' &&
+    usuario.pinSalt.length > 0 &&
+    typeof usuario?.pinHash === 'string' &&
+    usuario.pinHash.length > 0;
+  // Se calcula scrypt incluso si falta el usuario o no tiene PIN para evitar timing leaks.
+  const { pinHash } = crearCredencialPin(pin, tienePin ? usuario.pinSalt : 'sin-pin-usuario');
+  if (!tienePin) return false;
+  const esperado = Buffer.from(usuario.pinHash, 'hex');
+  const obtenido = Buffer.from(pinHash, 'hex');
+  return esperado.length === obtenido.length && crypto.timingSafeEqual(esperado, obtenido);
+}
+
+function normalizarIp(rawIp) {
+  if (typeof rawIp !== 'string') return '';
+  let ip = rawIp.trim().toLowerCase();
+  if (!ip) return '';
+  const idxZona = ip.indexOf('%');
+  if (idxZona >= 0) ip = ip.slice(0, idxZona);
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip;
+}
+
+function esIpRedLocal(rawIp) {
+  const ip = normalizarIp(rawIp);
+  if (!ip) return false;
+
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (ipv4) {
+    const octetos = ipv4.slice(1).map((parte) => {
+      if (parte.length > 1 && parte.startsWith('0')) return Number.NaN;
+      return Number(parte);
+    });
+    if (octetos.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return false;
+    const [a, b] = octetos;
+    if (a === 127) return true; // 127.0.0.0/8 loopback
+    if (a === 10) return true; // 10.0.0.0/8 RFC1918
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC1918
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC1918
+    return false;
+  }
+
+  if (!ip.includes(':') || !/^[0-9a-f:]+$/.test(ip)) return false;
+  if (ip === '::1' || ip === '0:0:0:0:0:0:0:1' || ip === '0000:0000:0000:0000:0000:0000:0000:0001') {
+    return true;
+  }
+  if (/^f[cd][0-9a-f]{2}:/.test(ip)) return true; // fc00::/7 ULA
+  if (/^fe[89ab][0-9a-f]:/.test(ip)) return true; // fe80::/10 link-local
+  return false;
+}
+
+/**
+ * Determina si una petición proviene de loopback o de una red LAN privada (FEAT-AUTH-003 BR-003).
+ * Fail-closed: si falta IP o `x-forwarded-for` contiene una IP pública/inválida, devuelve `false`.
+ */
+export function esOrigenRedLocal(req) {
+  const xffRaw = req?.headers?.['x-forwarded-for'];
+  const remoteRaw = req?.socket?.remoteAddress;
+  const tieneXff = xffRaw !== undefined && xffRaw !== null;
+  const tieneRemote = typeof remoteRaw === 'string' && remoteRaw.trim() !== '';
+
+  if (tieneXff) {
+    const cadena = Array.isArray(xffRaw) ? String(xffRaw[0] ?? '') : String(xffRaw);
+    const primerSalto = cadena.split(',')[0].trim();
+    if (!esIpRedLocal(primerSalto)) return false;
+    if (tieneRemote && !esIpRedLocal(remoteRaw)) return false;
+    return true;
+  }
+
+  if (!tieneRemote) return false;
+  return esIpRedLocal(remoteRaw);
+}
+
+function tieneCaracteresDeControl(texto) {
+  for (let i = 0; i < texto.length; i++) {
+    const code = texto.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
 }
 
 /** Duración del bloqueo según la cantidad de fallos acumulados (AF-01). */
@@ -268,10 +356,16 @@ async function leerLista(archivo) {
   }
 }
 
-async function escribirAtomico(archivo, datos) {
+async function escribirAtomico(archivo, datos, opciones = {}) {
   await fs.promises.mkdir(path.dirname(archivo), { recursive: true });
-  const temporal = `${archivo}.${process.pid}.tmp`;
-  await fs.promises.writeFile(temporal, JSON.stringify(datos, null, 2), 'utf-8');
+  const temporal = `${archivo}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  const contenido = JSON.stringify(datos, null, 2);
+  if (opciones.mode !== undefined) {
+    await fs.promises.writeFile(temporal, contenido, { encoding: 'utf-8', mode: opciones.mode });
+    await fs.promises.chmod(temporal, opciones.mode).catch(() => {});
+  } else {
+    await fs.promises.writeFile(temporal, contenido, 'utf-8');
+  }
   for (let intento = 1; ; intento++) {
     try {
       await fs.promises.rename(temporal, archivo);
@@ -374,6 +468,14 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     return resultado;
   }
 
+  let colaUsuarios = Promise.resolve();
+  /** Serializa la escritura atómica de usuarios.json (FEAT-AUTH-003 BR-006). */
+  function encolarUsuarios(tarea) {
+    const resultado = colaUsuarios.then(tarea);
+    colaUsuarios = resultado.catch(() => {});
+    return resultado;
+  }
+
   /** Solo dentro de la cola. Recupera el archivo si está dañado (AF-02). */
   async function cargarVentas() {
     const actual = await leerLista(archivoVentas);
@@ -471,10 +573,158 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
   function buscarUsuario(nombre) {
     try {
       const usuarios = JSON.parse(fs.readFileSync(archivoUsuarios, 'utf-8'));
-      return usuarios.find((u) => u.usuario === nombre && ROLES.includes(u.rol));
+      return Array.isArray(usuarios) ? usuarios.find((u) => u.usuario === nombre && ROLES.includes(u.rol)) : undefined;
     } catch {
       return undefined; // ausente o corrupto: 401 (BR-005)
     }
+  }
+
+  async function leerUsuariosArchivo() {
+    let texto;
+    try {
+      texto = await fs.promises.readFile(archivoUsuarios, 'utf-8');
+    } catch (err) {
+      if (err.code === 'ENOENT') return [];
+      throw err;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(texto);
+    } catch {
+      throw new ErrorHttp(500, 'Archivo de usuarios corrupto');
+    }
+    if (!Array.isArray(parsed)) {
+      throw new ErrorHttp(500, 'Archivo de usuarios corrupto');
+    }
+    return parsed;
+  }
+
+  async function guardarUsuariosArchivo(usuarios) {
+    await escribirAtomico(archivoUsuarios, usuarios, { mode: 0o600 });
+  }
+
+  function revocarSesionesDe(nombreUsuario) {
+    for (const [token, s] of sesiones) {
+      if (s.usuario === nombreUsuario) sesiones.delete(token);
+    }
+  }
+
+  async function upsertUsuario(req, res, nombreObjetivo, sesion) {
+    const cuerpo = await leerCuerpo(req, MAX_CUERPO_LOGIN_BYTES);
+    if (!esObjeto(cuerpo)) {
+      throw new ErrorHttp(400, 'Cuerpo inválido');
+    }
+    const rol = cuerpo.rol;
+    if (typeof rol !== 'string' || !ROLES.includes(rol)) {
+      throw new ErrorHttp(400, `Rol inválido. Valores permitidos: ${ROLES.join(', ')}`);
+    }
+    if (cuerpo.password !== undefined && typeof cuerpo.password !== 'string') {
+      throw new ErrorHttp(400, 'La contraseña debe ser un texto');
+    }
+    if (cuerpo.pin !== undefined && cuerpo.pin !== null && typeof cuerpo.pin !== 'string') {
+      throw new ErrorHttp(400, 'El PIN debe ser un texto de 4 a 6 dígitos');
+    }
+
+    const password = typeof cuerpo.password === 'string' ? cuerpo.password : '';
+    const clearPin = cuerpo.clearPin === true || cuerpo.pin === '';
+    const pin = !clearPin && typeof cuerpo.pin === 'string' ? cuerpo.pin.trim() : '';
+
+    if (pin.length > 0 && !REGEX_PIN.test(pin)) {
+      throw new ErrorHttp(400, 'El PIN debe contener entre 4 y 6 dígitos numéricos');
+    }
+
+    const resultado = await encolarUsuarios(async () => {
+      const usuarios = await leerUsuariosArchivo();
+      const idx = usuarios.findIndex((u) => u.usuario === nombreObjetivo);
+
+      if (idx === -1) {
+        if (!password) {
+          throw new ErrorHttp(400, 'La contraseña es obligatoria para crear un usuario');
+        }
+        const nuevo = {
+          usuario: nombreObjetivo,
+          rol,
+          ...crearCredencial(password),
+          ...(pin ? crearCredencialPin(pin) : {}),
+        };
+        usuarios.push(nuevo);
+        await guardarUsuariosArchivo(usuarios);
+        return {
+          status: 201,
+          payload: {
+            usuario: nuevo.usuario,
+            rol: nuevo.rol,
+            hasPin: Boolean(nuevo.pinSalt && nuevo.pinHash),
+            created: true,
+          },
+        };
+      }
+
+      const actual = usuarios[idx];
+      if (actual.rol === 'ADMIN' && rol !== 'ADMIN') {
+        if (actual.usuario === sesion.usuario) {
+          throw new ErrorHttp(400, 'No podés degradar tu propio rol de administrador');
+        }
+        const otrosAdmins = usuarios.filter((u, i) => i !== idx && u.rol === 'ADMIN');
+        if (otrosAdmins.length === 0) {
+          throw new ErrorHttp(400, 'No se puede degradar al último administrador del servidor');
+        }
+      }
+
+      const actualizado = { ...actual, rol };
+      if (password) {
+        Object.assign(actualizado, crearCredencial(password));
+      }
+      if (clearPin) {
+        delete actualizado.pinSalt;
+        delete actualizado.pinHash;
+      } else if (pin) {
+        Object.assign(actualizado, crearCredencialPin(pin));
+      }
+
+      usuarios[idx] = actualizado;
+      await guardarUsuariosArchivo(usuarios);
+      if (actual.rol !== actualizado.rol) {
+        revocarSesionesDe(actualizado.usuario);
+      }
+
+      return {
+        status: 200,
+        payload: {
+          usuario: actualizado.usuario,
+          rol: actualizado.rol,
+          hasPin: Boolean(actualizado.pinSalt && actualizado.pinHash),
+          created: false,
+        },
+      };
+    });
+
+    return responder(res, resultado.status, resultado.payload);
+  }
+
+  async function eliminarUsuario(res, nombreObjetivo, sesion) {
+    if (nombreObjetivo === sesion.usuario) {
+      throw new ErrorHttp(400, 'No podés eliminar tu propio usuario en sesión');
+    }
+
+    await encolarUsuarios(async () => {
+      const usuarios = await leerUsuariosArchivo();
+      const idx = usuarios.findIndex((u) => u.usuario === nombreObjetivo);
+      if (idx === -1) {
+        throw new ErrorHttp(404, 'Usuario no encontrado');
+      }
+      if (usuarios[idx].rol === 'ADMIN') {
+        const otrosAdmins = usuarios.filter((u, i) => i !== idx && u.rol === 'ADMIN');
+        if (otrosAdmins.length === 0) {
+          throw new ErrorHttp(400, 'No se puede eliminar al último administrador del servidor');
+        }
+      }
+      usuarios.splice(idx, 1);
+      await guardarUsuariosArchivo(usuarios);
+      revocarSesionesDe(nombreObjetivo);
+    });
+
+    return responder(res, 200, { deleted: true, usuario: nombreObjetivo });
   }
 
   function sesionDe(req) {
@@ -506,6 +756,47 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     const cuerpo = await leerCuerpo(req, MAX_CUERPO_LOGIN_BYTES);
     const usuario = typeof cuerpo?.usuario === 'string' ? cuerpo.usuario : '';
     const password = typeof cuerpo?.password === 'string' ? cuerpo.password : '';
+    const pin = typeof cuerpo?.pin === 'string' ? cuerpo.pin : '';
+    const esLoginConPin = pin.length > 0 && password.length === 0;
+
+    if (esLoginConPin) {
+      if (!esOrigenRedLocal(req)) {
+        throw new ErrorHttp(403, 'El ingreso con PIN solo está habilitado desde la red local. Ingresá con contraseña.');
+      }
+      if (usuario.length > MAX_USUARIO_CARACTERES || !REGEX_PIN.test(pin)) {
+        throw new ErrorHttp(401, 'Usuario o PIN incorrectos');
+      }
+
+      const cubeta = cubetaDe(usuario);
+      const previo = intentos.get(cubeta);
+      if (previo && now() < previo.bloqueadoHasta) {
+        throw new ErrorHttp(429, 'Demasiados intentos. Esperá antes de reintentar');
+      }
+
+      // Verificación síncrona: evita carrera sobre intentos y timing leaks para REPARTO / usuarios sin PIN.
+      const registro = buscarUsuario(usuario);
+      const rolPermitido = Boolean(registro && registro.rol !== 'REPARTO');
+      const valida = pinValido(pin, rolPermitido ? registro : undefined);
+      if (!registro || !rolPermitido || !valida) {
+        const fallos = (previo?.fallos ?? 0) + 1;
+        intentos.set(cubeta, { fallos, bloqueadoHasta: now() + duracionBloqueoMs(fallos) });
+        throw new ErrorHttp(401, 'Usuario o PIN incorrectos');
+      }
+      intentos.delete(cubeta);
+
+      for (const [token, s] of sesiones) if (now() >= s.expira) sesiones.delete(token);
+      const token = crypto.randomBytes(32).toString('hex');
+      sesiones.set(token, { usuario: registro.usuario, rol: registro.rol, expira: now() + DURACION_SESION_MS });
+
+      responder(
+        res,
+        200,
+        { usuario: registro.usuario, rol: registro.rol },
+        { 'Set-Cookie': cookieSesion(req, token, DURACION_SESION_MS / 1000) }
+      );
+      return;
+    }
+
     // Ningún usuario puede tener un nombre así (scripts/crear-usuario.mjs): no se registra.
     if (usuario.length > MAX_USUARIO_CARACTERES) throw new ErrorHttp(401, 'Usuario o contraseña incorrectos');
 
@@ -548,7 +839,14 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
       sesiones.delete(tokenDeCookie(req));
       return responder(res, 200, { success: true }, { 'Set-Cookie': cookieSesion(req, '', 0) });
     }
-    if (cruda.startsWith('/api/auth/') && !(cruda === '/api/auth/me' && metodo === 'GET')) {
+
+    const matchAuthUser = /^\/api\/auth\/users\/([^/]+)$/.exec(cruda);
+    const esRutaAuthProtegida =
+      (cruda === '/api/auth/me' && metodo === 'GET') ||
+      (cruda === '/api/auth/users' && metodo === 'GET') ||
+      (Boolean(matchAuthUser) && (metodo === 'PUT' || metodo === 'DELETE'));
+
+    if (cruda.startsWith('/api/auth/') && !esRutaAuthProtegida) {
       throw new ErrorHttp(404, 'Ruta no encontrada');
     }
 
@@ -556,6 +854,45 @@ export function createVentasService({ dataDir, now = Date.now, cubetasIntentos =
     if (!sesion) throw new ErrorHttp(401, 'Sesión requerida');
     if (cruda === '/api/auth/me') {
       return responder(res, 200, { usuario: sesion.usuario, rol: sesion.rol });
+    }
+
+    if (cruda === '/api/auth/users' || matchAuthUser) {
+      if (sesion.rol !== 'ADMIN') {
+        throw new ErrorHttp(403, 'Solo un administrador puede gestionar usuarios');
+      }
+      if (cruda === '/api/auth/users' && metodo === 'GET') {
+        const usuarios = await leerUsuariosArchivo();
+        return responder(res, 200, {
+          users: usuarios
+            .filter((u) => esObjeto(u) && typeof u.usuario === 'string' && ROLES.includes(u.rol))
+            .map((u) => ({
+              usuario: u.usuario,
+              rol: u.rol,
+              hasPin: Boolean(typeof u.pinSalt === 'string' && u.pinSalt && typeof u.pinHash === 'string' && u.pinHash),
+            })),
+        });
+      }
+
+      let nombreObjetivo;
+      try {
+        nombreObjetivo = decodeURIComponent(matchAuthUser[1]).trim();
+      } catch {
+        throw new ErrorHttp(400, 'Nombre de usuario inválido');
+      }
+      if (
+        !nombreObjetivo ||
+        nombreObjetivo.length > MAX_USUARIO_CARACTERES ||
+        tieneCaracteresDeControl(nombreObjetivo)
+      ) {
+        throw new ErrorHttp(400, 'Nombre de usuario inválido');
+      }
+
+      if (metodo === 'PUT') {
+        return upsertUsuario(req, res, nombreObjetivo, sesion);
+      }
+      if (metodo === 'DELETE') {
+        return eliminarUsuario(res, nombreObjetivo, sesion);
+      }
     }
 
     const roles = cruda.startsWith('/api/reparto') ? ROLES_REPARTO : ROLES_VENTAS;

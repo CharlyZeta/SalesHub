@@ -1,6 +1,7 @@
 import { AppUser, UserRole } from '../types';
 import { hashPassword, hashPin, verifyPassword, verifyPin } from '../utils/security';
 import { addSystemLog } from '../utils/logger';
+import { getDefaultAvatarIdForUser, suggestUnusedAvatarId } from '../utils/userAvatars';
 
 export const USERS_STORAGE_KEY = 'app_users_v1';
 export const USERS_STORAGE_KEY_CORRUPT = 'app_users_v1_corrupt';
@@ -106,6 +107,7 @@ export async function ensureDefaultAdminExists(): Promise<AppUser[]> {
     username: 'admin',
     nombre: 'Administrador Principal',
     rol: 'ADMIN',
+    avatarId: getDefaultAvatarIdForUser('admin'),
     passwordHash: defaultPasswordHash,
     pinHash: defaultPinHash,
     activo: true,
@@ -136,6 +138,7 @@ export interface CreateUserData {
   username: string;
   nombre: string;
   rol: UserRole;
+  avatarId?: string;
   passwordPlain: string;
   pinPlain?: string;
 }
@@ -182,11 +185,13 @@ export async function createUser(data: CreateUserData): Promise<AppUser> {
   }
 
   const passwordHash = await hashPassword(data.passwordPlain);
+  const avatarId = data.avatarId?.trim() || suggestUnusedAvatarId(users);
   const newUser: AppUser = {
     id: generateUserId(users),
     username: cleanUsername,
     nombre: data.nombre.trim(),
     rol: data.rol,
+    avatarId,
     passwordHash,
     pinHash,
     activo: true,
@@ -203,6 +208,7 @@ export async function createUser(data: CreateUserData): Promise<AppUser> {
 export interface UpdateUserData {
   nombre?: string;
   rol?: UserRole;
+  avatarId?: string;
   activo?: boolean;
   passwordPlain?: string;
   pinPlain?: string;
@@ -261,6 +267,7 @@ export async function updateUser(id: string, updates: UpdateUserData): Promise<A
     ...current,
     nombre: updates.nombre !== undefined ? updates.nombre.trim() : current.nombre,
     rol: updates.rol !== undefined ? updates.rol : current.rol,
+    avatarId: updates.avatarId !== undefined ? updates.avatarId.trim() || undefined : current.avatarId,
     activo: updates.activo !== undefined ? updates.activo : current.activo,
     passwordHash: newPasswordHash,
     pinHash: newPinHash,
@@ -344,6 +351,31 @@ export async function authenticateWithPin(pinPlain: string): Promise<AppUser | n
     }
   }
   return null;
+}
+
+/**
+ * Autentica estrictamente al perfil seleccionado (`userId`) mediante su PIN numérico (FEAT-AUTH-003 AC-004).
+ * Nunca busca el PIN en otros usuarios para evitar accesos cruzados entre cuentas.
+ */
+export async function authenticateUserWithPin(userId: string, pin: string): Promise<AppUser | null> {
+  const users = await ensureDefaultAdminExists();
+  const cleanPin = pin.trim();
+  if (!userId || !cleanPin) return null;
+
+  const user = users.find((u) => u.id === userId && u.activo);
+  if (!user || !user.pinHash) return null;
+
+  const valid = await verifyPin(cleanPin, user.pinHash);
+  if (!valid) return null;
+
+  const updatedUser: AppUser = {
+    ...user,
+    ultimoAcceso: new Date().toISOString(),
+  };
+  const updatedUsers = users.map((u) => (u.id === user.id ? updatedUser : u));
+  saveUsers(updatedUsers);
+  setActiveSessionUser(updatedUser);
+  return updatedUser;
 }
 
 /**

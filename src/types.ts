@@ -245,6 +245,7 @@ export interface AppUser {
   username: string;
   nombre: string;
   rol: UserRole;
+  avatarId?: string; // ID del avatar precargado (catálogo offline userAvatars)
   passwordHash: string;
   pinHash?: string; // Hash para PIN rápido personal opcional
   activo: boolean;

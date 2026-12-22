@@ -13,6 +13,7 @@ export interface UseWooCommerceSyncProps {
   setCatalog: React.Dispatch<React.SetStateAction<CatalogProduct[]>>;
   customers: Customer[];
   setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
+  startupReady?: boolean;
 }
 
 export interface UseWooCommerceSyncReturn {
@@ -61,12 +62,11 @@ export interface UseWooCommerceSyncReturn {
   localMergePayload: () => { products: any[]; customers: any[] };
 }
 
-export function useWooCommerceSync({
-  catalog,
-  setCatalog,
-  customers,
-  setCustomers,
-}: UseWooCommerceSyncProps): UseWooCommerceSyncReturn {
+export function useWooCommerceSync(
+  { catalog, setCatalog, customers, setCustomers, startupReady: startupReadyProp }: UseWooCommerceSyncProps,
+  startupReadyArg?: boolean
+): UseWooCommerceSyncReturn {
+  const startupReady = startupReadyArg ?? startupReadyProp ?? true;
   const [wooConfig, setWooConfig] = useState<WooCommerceConfig>(() => {
     const saved = localStorage.getItem('app_woo_config_v1');
     if (saved) {
@@ -203,8 +203,9 @@ export function useWooCommerceSync({
     })),
   });
 
-  // Polling del estado de sincronización del servidor
+  // Polling del estado de sincronización del servidor (espera compuerta de inicio BR-004)
   useEffect(() => {
+    if (!startupReady) return;
     let cancelled = false;
 
     const pollServerSync = async () => {
@@ -277,10 +278,11 @@ export function useWooCommerceSync({
       clearInterval(timer);
       unsubscribeResume();
     };
-  }, [wooConfig.ultimoSync, setCatalog, setCustomers]);
+  }, [startupReady, wooConfig.ultimoSync, setCatalog, setCustomers]);
 
   // Sincronización automática de navegador (cuando no hay servidor activo)
   useEffect(() => {
+    if (!startupReady) return;
     if (isServerPaused) return;
     if (serverSync.available && serverSync.autoSync) return;
     if (!wooConfig.autoSync || !wooConfig.url || !wooConfig.conectado) {
@@ -350,7 +352,15 @@ export function useWooCommerceSync({
     checkAutoSync();
     const intervalTimer = setInterval(checkAutoSync, 60000);
     return () => clearInterval(intervalTimer);
-  }, [wooConfig, serverSync.available, serverSync.autoSync, isServerPaused, handleSyncCatalog, handleSyncCustomers]);
+  }, [
+    startupReady,
+    wooConfig,
+    serverSync.available,
+    serverSync.autoSync,
+    isServerPaused,
+    handleSyncCatalog,
+    handleSyncCustomers,
+  ]);
 
   return {
     wooConfig,

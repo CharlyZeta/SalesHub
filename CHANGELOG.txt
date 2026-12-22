@@ -6,7 +6,18 @@ El formato se basa en Keep a Changelog, y el proyecto respeta Versionado Semánt
 
 ## [Sin publicar]
 
-_(Serie `FEAT-ENTREGAS` completa, incluyendo `007`. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+_(Login unificado `FEAT-AUTH-003` y serie `FEAT-ENTREGAS` completos. Próximo: tooling local y deuda técnica en `docs/FIXES.md`.)_
+
+## [0.0.41] - 2026-12-22
+
+### feat
+- **FEAT-AUTH-003 (login unificado local/servidor con selector de avatares, PIN en red local y gestión unificada de usuarios):**
+  - **Compuerta de inicio sin alertas diarias (`App.tsx`, `useWooCommerceSync.ts`, `useVentasSync.ts`, `unifiedAuthService.ts`):** al abrir `/` se consulta primero `GET /api/auth/me` manteniendo en espera WooCommerce, sync de ventas y backups de inicio; si la sesión venció al iniciar la jornada se abre el Ingreso Unificado antes de disparar peticiones en segundo plano, eliminando el banner diario de sesión vencida.
+  - **Ingreso Unificado moderno con avatares (`AuthModal.tsx`, `UserAvatar.tsx`, `userAvatars.ts`, `Header.tsx`, `userService.ts`):** selector visual de perfiles locales activos (`ADMIN` y `OPERADOR`, nunca `REPARTO`, sin exponer listado público en el servidor) con 12 avatares precargados offline (íconos + colores distintivos + iniciales), banner visible del perfil elegido para impedir cruces de credenciales, pestañas `PIN rápido` y `Contraseña` en la misma ventana, modo local sin servidor y visualización del avatar + nombre activo en el encabezado.
+  - **PIN seguro en red local y CRUD `ADMIN` en servidor (`server-ventas.js`, `ConfigUsersTab.tsx`):** `POST /api/auth/login` acepta `{ usuario, pin }` (scrypt + salt + `timingSafeEqual` + bloqueo `429`) únicamente desde localhost/LAN privada (`403` desde IP/proxy público y `REPARTO` bloqueado). Nuevos endpoints exclusivos de `ADMIN` (`/api/auth/users` `GET`/`PUT`/`DELETE`, escritura atómica `0o600`, protección de último `ADMIN` y usuario propio) conectados automáticamente a Configuración → Usuarios junto con el selector de avatares.
+
+### test
+- **Suite `FEAT-AUTH-003`:** 20 tests dedicados (`src/__tests__/featAuth003.test.tsx`) cubriendo el 100% de los criterios (`Main Flow`, `AF-01..AF-05`, `BR-001..BR-007`, `AC-001..AC-007`) contra servidor real y componentes UI (total: 39 suites / 506 tests).
 
 ## [0.0.40] - 2026-12-21
 

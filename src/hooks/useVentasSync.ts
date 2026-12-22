@@ -29,6 +29,7 @@ export interface UseVentasSyncProps {
   sales: Sale[];
   setSales: React.Dispatch<React.SetStateAction<Sale[]>>;
   onSyncError?: (error: string) => void;
+  startupReady?: boolean;
 }
 
 export interface UseVentasSyncReturn {
@@ -45,12 +46,18 @@ export interface UseVentasSyncReturn {
   notifySalesRestored: (restoredSales: Sale[]) => void;
 }
 
-export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncProps): UseVentasSyncReturn {
+export function useVentasSync({
+  sales,
+  setSales,
+  onSyncError,
+  startupReady = true,
+}: UseVentasSyncProps): UseVentasSyncReturn {
   const [state, setState] = useState<VentasSyncPersistedState>(() => loadVentasSyncState());
   const [isSyncing, setIsSyncing] = useState(false);
 
   const latestSalesRef = useRef<Sale[]>(sales);
   const onSyncErrorRef = useRef(onSyncError);
+  const hasRunInitialSyncRef = useRef(false);
 
   useEffect(() => {
     latestSalesRef.current = sales;
@@ -191,18 +198,21 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
     [ensureAndPersistUids, pullDeliveryUpdates]
   );
 
-  // Main Flow paso 4 / BR-005 / AC-002: al abrir la app conectada, asignar uid faltantes y sincronizar.
+  // Main Flow paso 4 / BR-005 / AC-002 / FEAT-AUTH-003 BR-004: al abrir la app conectada
+  // (y una vez resuelta la compuerta de inicio), asignar uid faltantes y sincronizar.
   useEffect(() => {
+    if (!startupReady || hasRunInitialSyncRef.current) return;
+    hasRunInitialSyncRef.current = true;
     const initial = loadVentasSyncState();
+    setState(initial);
     if (initial.connected) {
       void triggerSync(latestSalesRef.current);
     }
-    // Ejecutar una sola vez al montar la aplicación.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [startupReady, triggerSync]);
 
   // AF-01 / BR-005: al recuperar la conexión del navegador, reintentar si quedó algo pendiente.
   useEffect(() => {
+    if (!startupReady) return;
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     const handleOnline = () => {
       const current = loadVentasSyncState();
@@ -214,10 +224,11 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [triggerSync]);
+  }, [startupReady, triggerSync]);
 
   // FEAT-ENTREGAS-006 BR-006: al volver a la pestaña o recuperar foco, consultar marcas de reparto.
   useEffect(() => {
+    if (!startupReady) return;
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const FOCUS_PULL_THROTTLE_MS = 2500;
     const maybePull = () => {
@@ -239,7 +250,7 @@ export function useVentasSync({ sales, setSales, onSyncError }: UseVentasSyncPro
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', maybePull);
     };
-  }, [pullDeliveryUpdates]);
+  }, [startupReady, pullDeliveryUpdates]);
 
   // Si el usuario reingresó desde ServerSessionBanner con rol ADMIN/OPERADOR, reanudar sync pendiente.
   useEffect(() => {
