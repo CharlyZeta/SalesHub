@@ -1,8 +1,8 @@
 # Contratos SDD-GL — SalesHub
 
-Carpeta de especificaciones ejecutables bajo el protocolo **Spec-Driven Development with Gate/Loop (SDD-GL v0.6.1)**.
+Carpeta de especificaciones ejecutables bajo el protocolo **Spec-Driven Development with Gate/Loop (SDD-GL v0.7.0)**.
 
-Todo nuevo desarrollo o fix se formaliza en un contrato (`contracts/FIX-XXXX.md` o `contracts/FEAT-XXXX.md`) con las secciones:
+Todo nuevo desarrollo o fix se formaliza en un contrato (`contracts/FIX-ÁREA-NNN.md` o `contracts/FEAT-ÁREA-NNN.md`) con las secciones:
 
 - **Header**: ID, Status (`DRAFT` | `APPROVED` | `RESOLVED`), Mode (`GATE` | `LOOP`), Gate-Mode (`EXPRESS` | `STRICT`), y huella de aprobación (`Approved-By`, `Approved-At`, `Approved-Hash`)
 - **Depends On**: Contratos previos requeridos (si aplica)
@@ -16,11 +16,13 @@ Todo nuevo desarrollo o fix se formaliza en un contrato (`contracts/FIX-XXXX.md`
 
 ## Comandos del CLI SDD-GL
 
-```bash
-npx sdd status                  # estado de todos los contratos
-npx sdd validate <ID>           # validación de Gate (checklist + contradicciones)
-npx sdd approve <ID> --yes      # aprobación humana (HO-Gate) con hash del spec
-npx sdd review                  # cobertura BR/AC sobre src/__tests__
+```powershell
+sdd status                                          # estado de todos los contratos
+sdd new "<título>" --type FEAT --area <ÁREA>        # crear contrato nuevo (FEAT|FIX)
+sdd validate <ID>                                   # validación de Gate (checklist + contradicciones)
+sdd approve <ID> --yes                              # aprobación humana (HO-Gate) con hash del spec
+sdd review                                          # cobertura BR/AC sobre src/__tests__
+sdd dashboard                                       # genera .sdd/dashboard.html
 ```
 
 ## Regla del HO-Gate

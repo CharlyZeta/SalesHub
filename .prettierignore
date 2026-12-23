@@ -29,8 +29,10 @@ docs/generated/
 .docu/
 PROBAR-CON-OTRO-AGENTE.md
 
-# Archivos que instala y actualiza SDD-GL (`sdd init`): no se reformatean.
+# Archivos que instala y actualiza SDD-GL (`sdd init` / `sdd dashboard`): no se reformatean.
 .claude/
 protocol/
 CLAUDE.md
 CONSTITUTION.md
+.sdd/dashboard.html
+.sdd/scaffold.json

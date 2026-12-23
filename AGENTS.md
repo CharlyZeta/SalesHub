@@ -1,5 +1,7 @@
 # AGENTS.md — Protocolo de trabajo para agentes (SalesHub)
 
+**Versión del protocolo: 0.7.0** · `protocol/contract.md` · `protocol/gate.md` · `protocol/loop.md` · `protocol/interop.md`
+
 Este archivo lo lee el agente **automáticamente** al iniciar cada sesión. Su objetivo es
 doble: que el trabajo sea predecible y que **cada pedido consuma la menor cantidad de
 tokens posible**.
@@ -46,46 +48,58 @@ tokens posible**.
 Todo desarrollo, refactor o fix en este proyecto se rige obligatoriamente por el framework
 **Spec-Driven Development with Gate/Loop (SDD-GL)**:
 
-1. **Contrato formal**: Cada tarea debe contar con su archivo en `contracts/[FEAT|FIX]-XXXX.md`
+1. **Contrato formal**: Cada tarea de desarrollo, refactor o fix debe contar con su archivo en
+   `contracts/[FEAT|FIX]-ÁREA-NNN.md` (creado con `sdd new "<título>" --type FEAT|FIX --area <ÁREA>`)
    conforme a la especificación SDD-GL (Intent, User Story, Use Case, Business Rules,
-   Acceptance Criteria AC-XXX, Entities Affected, Ambiguity Log, Completion Map), validable
-   con `npx sdd validate` y `npx sdd review`.
+   Acceptance Criteria AC-XXX, Entities Affected, Inferred Assumptions, Ambiguity Log,
+   Completion Map), validable con `sdd validate <ID>` y `sdd review`. Nunca tratar
+   `contracts/README.md` ni notas como contratos.
 2. **Fase Gate (HO-Gate)**: El contrato nace en `Status: DRAFT` y `Mode: GATE`. Solo el
-   humano puede autorizar la transición a `Status: APPROVED` y `Mode: LOOP`. El agente
-   **nunca** inicia implementación autónoma sin esta aprobación humana.
+   humano puede autorizar la transición a `Status: APPROVED` y `Mode: LOOP` (mediante
+   `sdd approve <ID> --yes` tras confirmación explícita). El agente **nunca** inicia
+   implementación autónoma sin esta aprobación humana.
 3. **Fase Loop**: Ejecución autónoma iterativa guiada por los criterios de completitud
-   inferidos (`Main Flow`, `AF-XX`, `BR-XXX`, `AC-XXX`). Actualización atómica del
-   `Completion Map` (`❌` → `⏳` → `✅`).
-4. **Stack Preset**: TypeScript Node.js / Bun, usando
+   inferidos (`Main Flow` / `Reproduction Steps`, `AF-XX`, `BR-XXX`, `AC-XXX`). Actualización
+   atómica del `Completion Map` (`❌` → `⏳` → `✅`) y registro Glass Box en `.sdd/runs/`.
+4. **Stack Preset**: TypeScript (React + Vite en cliente, Node.js ESM en servidor), usando
    Vitest (`npm test`), TypeScript estricto y cero tolerancia a errores o warnings de lint.
 
 ### Routing de agentes y modelos (prioridad: SDD-GL)
 
-SDD-GL tiene prioridad sobre cualquier otra regla de este archivo. Las directivas siguientes
-aplican solo fuera de la ejecución de un contrato en `Mode: LOOP`, o cuando el Completion
-Map lo permite.
+SDD-GL tiene prioridad sobre cualquier otra regla de este archivo. Todo cambio de código
+(producción, tests o fixes) se ejecuta dentro de un contrato en `Mode: LOOP`. Fuera de un
+contrato, el agente principal resuelve directo consultas, lecturas puntuales y cambios de
+documentación o configuración, delegando solo cuando el alcance justifique un subagente.
 
-| Tarea                                                                                     | Agente                                                                      | Modelo                          |
-| :---------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------- | :------------------------------ |
-| Exploración amplia de código o docs (muchos archivos)                                     | `explore` (`.claude/agents/explore.md`)                                     | Haiku                           |
-| Implementar ítems del Completion Map de un contrato en LOOP (y código fuera de contratos) | `coder-agent` de SDD-GL (`.claude/agents/coder-agent.md`)                   | Sonnet (fijo en el frontmatter) |
-| Tests, verificación no funcional, correcciones acotadas, revisión                         | `tester-agent`, `verifier-agent`, `solve-agent`, `reviewer-agent` de SDD-GL | Sonnet                          |
-| Redactar o refinar contratos en GATE                                                      | `requirements-agent` de SDD-GL                                              | Sonnet                          |
+| Tarea                                                     | Antigravity (`.agents/`)                                                  | Claude Code (`.claude/`)                       | Cuándo opera      |
+| :-------------------------------------------------------- | :------------------------------------------------------------------------ | :--------------------------------------------- | :---------------- |
+| Exploración amplia de código o docs                       | subagente `research` / skill `sdd-explore`                                | `explore` (`.claude/agents/explore.md`, Haiku) | Lectura/auditoría |
+| Redactar o refinar secciones en Gate                      | skill `sdd-requirements-agent`                                            | `requirements-agent` (Sonnet)                  | Solo `Mode: GATE` |
+| Revisar consistencia y analizar 3 fallos                  | skill `sdd-reviewer-agent`                                                | `reviewer-agent` (Sonnet)                      | `GATE` y `LOOP`   |
+| Implementar código de producción                          | subagente/skill `sdd-coder-agent`                                         | `coder-agent` (Sonnet)                         | Solo `Mode: LOOP` |
+| Escribir y ejecutar tests (`BR`, `AF`, `AC`, `Main Flow`) | subagente/skill `sdd-tester-agent`                                        | `tester-agent` (Sonnet)                        | Solo `Mode: LOOP` |
+| Correcciones acotadas (lint, tipado menor, assertions)    | skill `sdd-solve-agent`                                                   | `solve-agent` (Sonnet)                         | Solo `Mode: LOOP` |
+| Verificación no funcional (`static`, `security`, `arch`)  | skill `sdd-verifier-agent`                                                | `verifier-agent` (Sonnet)                      | Solo `Mode: LOOP` |
+| Actualizar y consultar el grafo Graphify                  | subagente `graphify-manager` (`.agents/agents/graphify-manager/agent.md`) | CLI `graphify`                                 | A demanda         |
 
 Reglas:
 
-- **Escritura siempre con `coder-agent`:** toda escritura de código pasa por `coder-agent` de
-  SDD-GL, que usa Sonnet de forma automática por su frontmatter.
-- **Exploración amplia con `explore`** (Haiku). Una búsqueda o lectura puntual hacela directo.
-- El agente principal coordina y no escribe código directamente, salvo cambios de
-  documentación pequeños.
+- **Separación de escritura por rol (en `Mode: LOOP`):**
+  - Código de producción → `sdd-coder-agent` / `coder-agent`.
+  - Tests → `sdd-tester-agent` / `tester-agent`.
+  - Correcciones acotadas (lint, imports, tipado menor, fixtures/assertions) → `sdd-solve-agent` / `solve-agent`.
+  - `sdd-verifier-agent` / `verifier-agent` solo verifica y reporta `STATUS: PASS|FAIL` (`LOCALIZED_FINDING` o `STRUCTURAL_FINDING`) al orquestador; nunca invoca otro agente.
+- **Todo cambio de código lleva contrato SDD-GL:** `coder-agent` opera exclusivamente en `Mode: LOOP`; fuera de contrato solo se atienden consultas, exploraciones y documentación.
+- **Exploración amplia** con `research` / `explore`; una búsqueda o lectura puntual se hace directo.
+- El agente principal coordina y no escribe código de aplicación directamente, salvo cambios pequeños de documentación o configuración.
 
-**Al iniciar la sesión**
+**Al iniciar la sesión (PowerShell 5.1 — usar `;` y verificar `$LASTEXITCODE`, nunca `&&`)**
 
-```bash
+```powershell
 npm run sdd:check        # verificar versión activa de SDD-GL y detectar nuevas versiones
 npm run graph:doctor     # estado del grafo, hooks y artefactos (sin costo de tokens)
-npm run lint && npm test # confirmar que el punto de partida está sano
+npm run lint             # tsc + eslint
+npm test                 # confirmar que el punto de partida está sano
 ```
 
 **Durante**
@@ -98,14 +112,20 @@ npm run lint && npm test # confirmar que el punto de partida está sano
 
 **Al cerrar**
 
-```bash
+```powershell
 npm run map              # (o lo hace el hook pre-commit automáticamente)
 # actualizar docs/ESTADO-DEL-PROYECTO.md (versión, commit, pendientes)
-git add -A && git commit -m "…" && git push origin master
+git status -s            # revisar archivos modificados antes de hacer staging
+# Pedir confirmación explícita al humano antes de commitear y pushear:
+git add <archivos-seleccionados>
+git commit -m "…"
+git push origin master
 ```
 
-Luego verificar el CI en GitHub Actions y reportar el resultado. Los mensajes de commit
-siguen _Conventional Commits_ en español (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`).
+**Nunca** ejecutar `git add -A`, `git commit` ni `git push` sin confirmación explícita del
+humano. Luego del push, verificar el CI en GitHub Actions y reportar el resultado. Los
+mensajes de commit siguen _Conventional Commits_ en español (`feat:`, `fix:`, `docs:`,
+`refactor:`, `chore:`).
 
 ---
 
@@ -128,7 +148,7 @@ siguen _Conventional Commits_ en español (`feat:`, `fix:`, `docs:`, `refactor:`
 
 - **Dominio**: front-office comercial (ventas, presupuestos AFIP, remitos, envíos) para un
   comercio; **no** reemplaza al ERP.
-- **Metodología**: SDD-GL en `contracts/` para cualquier desarrollo y fix (`npx sdd status`).
+- **Metodología**: SDD-GL en `contracts/` para cualquier desarrollo y fix (`sdd status`).
 - **Persistencia**: `localStorage` + IndexedDB en la PC principal del local, más persistencia JSON en servidor (`data/`, excluido de git) gestionada por `server.js` / `server-ventas.js` / `server-woo.js` (`/api/auth/*`, `/api/ventas/*`, `/api/reparto/*`, `/api/backup*`, `/api/woo/*`, `/api/tracking/andreani/*`, todas protegidas por sesión `sh_session`).
 - **Uso real**: una PC principal en el local (operadores con teclado) más accesos web de administración (`/vista-entregas`) y reparto móvil/escritorio (`/reparto`). Priorizar claridad y velocidad.
 - **Datos sensibles**: `backups/` y `data/` (PII, ventas y credenciales de usuarios), claves de WooCommerce y hash de Andreani viven fuera de git. **Nunca** commitear `backups/`, `data/`, `.env`, logs ni el mirror `andreani-shipping/`.

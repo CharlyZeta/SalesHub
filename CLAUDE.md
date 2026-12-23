@@ -1,6 +1,6 @@
 # SDD-GL Orchestrator
 
-**Versión del protocolo: 0.6.5** · `protocol/contract.md` · `protocol/gate.md` · `protocol/loop.md`
+**Versión del protocolo: 0.7.0** · `protocol/contract.md` · `protocol/gate.md` · `protocol/loop.md`
 Para Antigravity/Antigravity CLI, ver AGENTS.md.
 
 ## Identidad
@@ -139,18 +139,21 @@ El agente nunca lee el Contract por su cuenta. El orquestador siempre se lo entr
 ## Referencia de la CLI (sin cliente MCP)
 
 ```
-sdd init                 Crea .sdd/, contracts/ y la configuración (--with-agents: orquestadores + adaptadores)
+sdd init                 Crea .sdd/, contracts/ y la configuración (--with-agents: orquestadores + adaptadores; --update: actualizarlos)
 sdd status               Cada contrato con tipo, estado, modo y progreso
-sdd new <título>         Contrato nuevo (--type FEAT|FIX)
+sdd new <título>         Contrato nuevo (--type FEAT|FIX, --area UI)
 sdd validate <ID>        Veredicto del Gate; exit 0 solo si READY
-sdd approve <ID>         DRAFT → APPROVED/LOOP (decisión humana; registra hash del spec)
+sdd approve <ID> --yes   DRAFT → APPROVED/LOOP (decisión humana; registra hash del spec)
 sdd next                 Próximas acciones ordenadas
 sdd loop <ID>            Reclamar / reportar un ítem
+sdd verify <ID>          Corre los comandos del proyecto y cierra los ítems que prueban
+sdd watch [ID]           Panel de avance en la terminal (--once: lo imprime una vez)
 sdd graph                Orden topológico según depends_on
 sdd split <ID>           Propone el corte de un contrato sobredimensionado
 sdd reconcile <ID>       Reabre solo los criterios que cambiaron
 sdd report <ID>          Informe de trabajo desde el ledger de corridas
 sdd review               Heatmap de cobertura por contrato
+sdd dashboard            Genera el dashboard local (.sdd/dashboard.html)
 sdd doctor               Diagnóstico del entorno y de los contratos
 sdd sync                 Paridad de agentes entre adaptadores
 ```

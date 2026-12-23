@@ -10,7 +10,7 @@ o detecta una ambigüedad que requiere intervención humana.
 
 ## Cuándo se activa
 
-- Cuando el humano cambia `Status: APPROVED` y `Mode: LOOP` en el Contract
+- Cuando el humano aprueba el Contract (`sdd approve <ID> --yes`), que queda en `Status: APPROVED` y `Mode: LOOP`
 - Al reanudarse tras una resolución humana (lee el mapa existente, no lo reconstruye)
 - **Nunca se autoactiva**
 
@@ -52,7 +52,10 @@ Secuencia por ítem y capa:
 2. Escribir `⏳` en el Contract → **persistir en disco**
 3. Delegar al agente según la capa (`functional` → `tester`, `static`/`security`/`arch` → `verifier`)
 4. Si el agente retorna `BLOCKED` o `NOT_WRITABLE` → escalar de inmediato a Gate (ver sección Ambigüedad)
-5. Si la verificación pasa → escribir `✅` → **persistir en disco** → continuar
+5. Si la verificación pasa → escribir `✅` → **persistir en disco** → continuar.
+   Usar `sdd verify <ID>`: corre una vez el comando de cada capa y cierra todos los ítems que esa
+   corrida prueba. `sdd loop --pass --evidence` queda para lo que ningún comando cubre (por ejemplo,
+   una revisión visual) y se registra como declarado.
 6. Si la verificación falla:
    - Si es un hallazgo acotado (lint, tipado simple, assertion desfasada) → invocar `solve-agent` (máx. 3 intentos de reparación rápida).
    - Si es un fallo funcional complejo → invocar `coder-agent` para corregir implementación (máx. 3 intentos).
@@ -76,12 +79,11 @@ LOOP:
     construir Completion Map multicapa desde Contract
     persistir en disco
 
-  ReviewerRetries = 0
-
   WHILE hay ítems ❌ o ⏳:
     ítem = primer ❌ o ⏳ del mapa
     escribir ⏳ en Contract → persistir
     intentos = 0
+    ReviewerRetries = 0   (un ciclo guiado por ítem)
 
     WHILE intentos < 3:
       delegar según capa:
@@ -124,7 +126,7 @@ LOOP:
           coder-agent aplica la sugerencia del reviewer
           continue
 
-  COMPLETION REPORT (actualiza .sdd/metrics.json y regenera .sdd/dashboard.html vía dashboard-gen.js)
+  COMPLETION REPORT (actualiza .sdd/metrics.json y regenera .sdd/dashboard.html con `sdd dashboard`)
 ```
 
 ---
