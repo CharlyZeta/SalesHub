@@ -10,7 +10,7 @@ Muestra el estado actual de todos los Contracts del proyecto.
 
 ## Comportamiento
 
-1. Leer todos los archivos `.md` en `contracts/`
+1. Leer los contratos de `contracts/`: archivos `.md` con `# ID:` y `# Status:` en el encabezado (un README o una nota no es un contrato)
 2. Extraer de cada uno: ID, título, Status, Mode y Completion Map
 3. Mostrar dashboard agrupado por Status con progreso del mapa
 

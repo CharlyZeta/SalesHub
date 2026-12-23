@@ -13,7 +13,7 @@ tokens posible**.
 | 1   | `docs/ESTADO-DEL-PROYECTO.md`  | Estado actual, entregado, pendientes y cómo retomar      | ~28 KB                                  |
 | 2   | `docs/MAPA-DEL-CODIGO.md`      | Índice: 1 fila por archivo con responsabilidad y exports | ~19 KB                                  |
 | 3   | `docs/FIXES.md`                | Registro histórico de incidencias con IDs (A*, B*, W*)   | ~19 KB (leer solo la sección necesaria) |
-| 4   | `contracts/*.md`               | Contratos SDD-GL del trabajo en curso o a ejecutar       | ~2 KB por contrato                      |
+| 4   | `contracts/*.md`               | Contratos SDD-GL del trabajo en curso o a ejecutar       | leer solo el del trabajo en curso       |
 | 5   | `graphify-out/GRAPH_REPORT.md` | Reporte del grafo: comunidades y nodos centrales         | solo si hace falta el panorama          |
 
 **No leer nunca `graphify-out/graph.json`** (~2,6 MB). Para eso existen
@@ -47,7 +47,7 @@ Todo desarrollo, refactor o fix en este proyecto se rige obligatoriamente por el
 **Spec-Driven Development with Gate/Loop (SDD-GL)**:
 
 1. **Contrato formal**: Cada tarea debe contar con su archivo en `contracts/[FEAT|FIX]-XXXX.md`
-   conforme a la especificación SDD-GL v0.6.1 (Intent, User Story, Use Case, Business Rules,
+   conforme a la especificación SDD-GL (Intent, User Story, Use Case, Business Rules,
    Acceptance Criteria AC-XXX, Entities Affected, Ambiguity Log, Completion Map), validable
    con `npx sdd validate` y `npx sdd review`.
 2. **Fase Gate (HO-Gate)**: El contrato nace en `Status: DRAFT` y `Mode: GATE`. Solo el
@@ -56,7 +56,7 @@ Todo desarrollo, refactor o fix en este proyecto se rige obligatoriamente por el
 3. **Fase Loop**: Ejecución autónoma iterativa guiada por los criterios de completitud
    inferidos (`Main Flow`, `AF-XX`, `BR-XXX`, `AC-XXX`). Actualización atómica del
    `Completion Map` (`❌` → `⏳` → `✅`).
-4. **Stack Preset**: TypeScript Node.js / Bun (`presets/typescript-node.md`), usando
+4. **Stack Preset**: TypeScript Node.js / Bun, usando
    Vitest (`npm test`), TypeScript estricto y cero tolerancia a errores o warnings de lint.
 
 ### Routing de agentes y modelos (prioridad: SDD-GL)
@@ -67,7 +67,7 @@ Map lo permite.
 
 | Tarea                                                                                     | Agente                                                                      | Modelo                          |
 | :---------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------- | :------------------------------ |
-| Leer, buscar, localizar y resumir código o docs                                           | `explore` (`.claude/agents/explore.md`)                                     | Haiku                           |
+| Exploración amplia de código o docs (muchos archivos)                                     | `explore` (`.claude/agents/explore.md`)                                     | Haiku                           |
 | Implementar ítems del Completion Map de un contrato en LOOP (y código fuera de contratos) | `coder-agent` de SDD-GL (`.claude/agents/coder-agent.md`)                   | Sonnet (fijo en el frontmatter) |
 | Tests, verificación no funcional, correcciones acotadas, revisión                         | `tester-agent`, `verifier-agent`, `solve-agent`, `reviewer-agent` de SDD-GL | Sonnet                          |
 | Redactar o refinar contratos en GATE                                                      | `requirements-agent` de SDD-GL                                              | Sonnet                          |
@@ -76,8 +76,7 @@ Reglas:
 
 - **Escritura siempre con `coder-agent`:** toda escritura de código pasa por `coder-agent` de
   SDD-GL, que usa Sonnet de forma automática por su frontmatter.
-- **Lectura siempre con `explore`:** es el único agente para exploración amplia, con Haiku.
-- El agente `coder` de este proyecto se eliminó: quedó duplicado con `coder-agent`.
+- **Exploración amplia con `explore`** (Haiku). Una búsqueda o lectura puntual hacela directo.
 - El agente principal coordina y no escribe código directamente, salvo cambios de
   documentación pequeños.
 
@@ -129,7 +128,7 @@ siguen _Conventional Commits_ en español (`feat:`, `fix:`, `docs:`, `refactor:`
 
 - **Dominio**: front-office comercial (ventas, presupuestos AFIP, remitos, envíos) para un
   comercio; **no** reemplaza al ERP.
-- **Metodología**: SDD-GL v0.6.1 en `contracts/` para cualquier desarrollo y fix (`npx sdd status`).
+- **Metodología**: SDD-GL en `contracts/` para cualquier desarrollo y fix (`npx sdd status`).
 - **Persistencia**: `localStorage` + IndexedDB en la PC principal del local, más persistencia JSON en servidor (`data/`, excluido de git) gestionada por `server.js` / `server-ventas.js` / `server-woo.js` (`/api/auth/*`, `/api/ventas/*`, `/api/reparto/*`, `/api/backup*`, `/api/woo/*`, `/api/tracking/andreani/*`, todas protegidas por sesión `sh_session`).
 - **Uso real**: una PC principal en el local (operadores con teclado) más accesos web de administración (`/vista-entregas`) y reparto móvil/escritorio (`/reparto`). Priorizar claridad y velocidad.
 - **Datos sensibles**: `backups/` y `data/` (PII, ventas y credenciales de usuarios), claves de WooCommerce y hash de Andreani viven fuera de git. **Nunca** commitear `backups/`, `data/`, `.env`, logs ni el mirror `andreani-shipping/`.

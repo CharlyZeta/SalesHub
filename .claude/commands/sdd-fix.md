@@ -22,10 +22,11 @@ Gate mínimo: solo requiere Reproduction Steps y un AC-001 que defina el comport
 
 ## Comportamiento
 
-1. **Generar ID**: contar archivos existentes en `contracts/` con prefijo FIX → FIX-XXXX
+1. **Generar ID**: seguir la convención de `contracts/` (`FIX-ÁREA-NNN`, por ejemplo `FIX-AREA-001`): tomar el siguiente número libre del área
 2. **Crear** `contracts/FIX-XXXX.md` con:
    - `Status: DRAFT` y `Mode: GATE`
    - `Intent` con descripción del bug
+   - `User Story` con `Como` / `Quiero` / `Para`
    - Sección exclusiva de FIX: Reproduction Steps, Current Behavior, Expected Behavior
    - `AC-001` vacío con guía GIVEN/WHEN/THEN (debe fallar hoy, pasar después del fix)
    - `Ambiguity Log`: vacío
@@ -43,6 +44,11 @@ Gate mínimo: solo requiere Reproduction Steps y un AC-001 que defina el comport
 
 ## Intent
 [Descripción del bug y comportamiento esperado]
+
+## User Story
+Como [rol]
+Quiero [objetivo]
+Para [beneficio]
 
 ## Reproduction Steps
 1.

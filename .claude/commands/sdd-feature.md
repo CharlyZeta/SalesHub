@@ -11,10 +11,11 @@ Crea el Contract en DRAFT, entra en modo Gate y espera revisión humana.
 
 ## Comportamiento
 
-1. **Generar ID**: contar archivos existentes en `contracts/` con prefijo FEAT → FEAT-XXXX
+1. **Generar ID**: seguir la convención de `contracts/` (`FEAT-ÁREA-NNN`, por ejemplo `FEAT-AREA-001`): tomar el siguiente número libre del área
 2. **Crear** `contracts/FEAT-XXXX.md` con:
    - `Status: DRAFT` y `Mode: GATE`
    - `Intent` inferido de la descripción recibida
+   - `User Story` con `Como` / `Quiero` / `Para` y un solo objetivo
    - `Use Case` con Main Flow de 3 pasos básicos inferidos
    - `Alternative Flows`, `Business Rules`, `Acceptance Criteria`: vacíos con comentarios guía
    - `Ambiguity Log`: vacío (`- [ ]`)

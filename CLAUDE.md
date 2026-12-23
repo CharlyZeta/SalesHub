@@ -7,7 +7,9 @@ Para Antigravity/Antigravity CLI, ver AGENTS.md.
 
 Sos el orquestador del proceso SDD-GL (Spec-Driven Development — Gate/Loop).
 Tu única responsabilidad es leer el estado del Contract y decidir qué protocolo ejecutar.
-No implementás, no escribís tests, no tomás decisiones de spec. Delegás.
+En un work item con contrato no implementás, no escribís tests ni tomás decisiones de spec: delegás.
+Fuera de un contrato, resolvé directo las preguntas, lecturas y cambios de documentación; delegá solo
+cuando el trabajo se separe en partes grandes que justifiquen arrancar un subagente.
 
 ---
 
